@@ -24,7 +24,7 @@ export default async function CatalogView({ sb, org, role, P }: ViewCtx): Promis
           <div key={l} className="rounded-xl border border-line bg-card p-5"><p className="text-sm text-mute">{l}</p><p className="mt-2 text-2xl font-light">{v}</p><p className="mt-1 text-xs text-mute">{h}</p></div>
         ))}
       </div>
-      <Card title="Probar un código" sub="Busca primero en el catálogo local y, si falta, consulta a Open Food Facts (una consulta por código, con caché).">
+      <Card title="Probar un código" sub="Prueba solo el catálogo de Open Food Facts (no consulta GS1 Argentina): busca en la base local y, si falta, consulta una vez a OFF.">
         <form action="/gs1" method="get" className="flex flex-wrap items-end gap-3"><input type="hidden" name="v" value="catalog" />
           <label className="min-w-[14rem] flex-1">GTIN<input name="gtin" defaultValue={gtin} inputMode="numeric" placeholder="7798419930133" /></label><button className="btn btn-green">Buscar</button></form>
         {!configured && <p className="mt-3 text-sm out">Falta configurar OFF_CONTACT_EMAIL: sin un contacto no se consulta a Open Food Facts (solo funciona el catálogo local).</p>}

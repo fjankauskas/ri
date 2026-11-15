@@ -6,7 +6,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test:off": "npx tsx tests/off.test.ts && npx tsx tests/stream.test.ts",
+    "test:off": "npx tsx tests/off.test.ts && npx tsx tests/stream.test.ts && npx tsx tests/catalog.test.ts",
     "off:sync": "npx tsx scripts/off-sync.ts"
   },
   "dependencies": {

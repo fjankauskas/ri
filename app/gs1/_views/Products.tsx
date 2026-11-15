@@ -4,8 +4,9 @@ import { Card, Pill, ActionLink, FilterMenu, SearchBar, Empty, type PillTone } f
 import { assignGtin, assignAllGtins, saveProductGtin, addPackLevel, deletePackLevel, saveMaster } from "@/app/gs1-actions";
 import { getSettings } from "@/lib/gs1/data";
 import Gs1arCard from "@/components/Gs1arCard";
-import { lookupGtin } from "@/lib/gs1ar/service";
-import { fillFromGs1ar, fillAllFromGs1ar } from "@/app/gs1ar-actions";
+import OffCard from "@/components/OffCard";
+import { lookupCatalog } from "@/lib/catalog/lookup";
+import { fillFromCatalog, fillAllFromCatalog } from "@/app/catalog-actions";
 import { gtinKind, toGtin14, validateGtin } from "@/lib/gs1/check";
 import { prefixInfo } from "@/lib/gs1/prefix";
 import { renderSymbol } from "@/lib/gs1/render";
@@ -37,7 +38,7 @@ export default async function GProductsView({ sb, org, role, P }: ViewCtx): Prom
   const g14 = cur?.p.gtin ? toGtin14(cur.p.gtin) : null, pre = cur?.p.gtin ? prefixInfo(cur.p.gtin) : null, m = cur?.m;
   const num = (k: keyof Master) => (m?.[k] ?? "") as any;
 
-  const arRes = P.ar === "1" && cur?.p.gtin ? await lookupGtin(org.id, cur.p.gtin, { force: P.force === "1" }) : null;
+  const cat = P.ar === "1" && cur?.p.gtin ? await lookupCatalog(org.id, cur.p.gtin, { force: P.force === "1" }) : null;
   const main = (
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -76,10 +77,10 @@ export default async function GProductsView({ sb, org, role, P }: ViewCtx): Prom
               <label className="flex items-center gap-2 font-normal text-mute"><input type="checkbox" name="confirm" required /> Confirmo la asignación masiva</label>
               <button className="btn btn-green">Asignar a todos</button>
             </form>
-            <form action={fillAllFromGs1ar} className="f rounded-lg border border-line p-3">
+            <form action={fillAllFromCatalog} className="f rounded-lg border border-line p-3">
               {hidden}
-              <p className="text-sm font-medium">Completar fichas con GS1 Argentina</p>
-              <p className="text-xs text-mute">Consulta los productos con GTIN y ficha incompleta (hasta 25 por vez) y completa solo los datos vacíos.</p>
+              <p className="text-sm font-medium">Completar fichas con datos oficiales</p>
+              <p className="text-xs text-mute">Productos con GTIN y ficha incompleta (hasta 25 por vez): primero GS1 Argentina y, si no está disponible, el catálogo de Open Food Facts. Completa solo los datos vacíos.</p>
               <label className="flex items-center gap-2 font-normal text-mute"><input type="checkbox" name="confirm" required /> Confirmo la consulta</label>
               <button className="btn btn-teal">Completar fichas</button>
             </form>
@@ -155,21 +156,19 @@ export default async function GProductsView({ sb, org, role, P }: ViewCtx): Prom
         </Card>
       )}
       {cur?.p.gtin && (
-        <Card title="GS1 Argentina" sub="Datos oficiales de este GTIN.">
-          {!arRes && <><p className="text-sm text-mute">Consultá la marca, el contenido, la empresa titular y la clasificación que GS1 Argentina tiene registrados.</p><Link href={L({ ar: "1" })} className="btn btn-teal mt-3 inline-block no-underline">Consultar en GS1 Argentina</Link></>}
-          {arRes && !arRes.ok && <><p role="alert" className="text-sm out">{arRes.message}</p>{arRes.code === "NO_ACCOUNT" && <Link href="/gs1?v=config" className="mt-2 inline-block text-sm">Ir a la configuración →</Link>}</>}
-          {arRes && arRes.ok && !arRes.found && <p className="text-sm text-mute">{arRes.message}</p>}
-          {arRes && arRes.ok && arRes.found && (
-            <>
-              <Gs1arCard p={arRes.product} cached={arRes.cached} fetchedAt={arRes.fetchedAt} refreshHref={L({ ar: "1", force: "1" })} />
-              {canEdit && (
-                <form action={fillFromGs1ar} className="f mt-4 border-t border-line pt-4">
-                  {hidden}<input type="hidden" name="product" value={cur.p.id} />
-                  <label className="flex items-center gap-2 font-normal text-mute"><input type="checkbox" name="overwrite" /> Reemplazar también los datos que ya cargué</label>
-                  <button className="btn btn-green justify-self-start">Completar los datos maestros</button>
-                </form>
-              )}
-            </>
+        <Card title="Datos del producto" sub="Primero GS1 Argentina; si no está conectado, falla o no lo tiene, Open Food Facts.">
+          {!cat && <><p className="text-sm text-mute">Consultá los datos oficiales de este GTIN para completar la ficha.</p><Link href={L({ ar: "1" })} className="btn btn-teal mt-3 inline-block no-underline">Consultar datos oficiales</Link></>}
+          {cat?.notice && <p className="mb-3 rounded-lg border border-line bg-surface p-3 text-sm text-mute" role="status">{cat.notice}</p>}
+          {cat?.source === "gs1ar" && cat.gs1Product && <Gs1arCard p={cat.gs1Product} cached={cat.gs1Cached} fetchedAt={cat.gs1FetchedAt!} refreshHref={L({ ar: "1", force: "1" })} />}
+          {cat?.source === "off" && cat.offProduct && <OffCard p={cat.offProduct} fromCatalog={cat.off?.status === "local"} />}
+          {cat && !cat.source && <p role="alert" className="text-sm out">{cat.message}</p>}
+          {cat?.gs1.status === "not_configured" && !cat.notice && <Link href="/gs1?v=config" className="mt-2 inline-block text-sm">Conectar GS1 Argentina →</Link>}
+          {cat?.source && canEdit && (
+            <form action={fillFromCatalog} className="f mt-4 border-t border-line pt-4">
+              {hidden}<input type="hidden" name="product" value={cur.p.id} />
+              {cat.source === "gs1ar" && <label className="flex items-center gap-2 font-normal text-mute"><input type="checkbox" name="overwrite" /> Reemplazar también los datos que ya cargué</label>}
+              <button className="btn btn-green justify-self-start">Completar los datos maestros</button>
+            </form>
           )}
         </Card>
       )}

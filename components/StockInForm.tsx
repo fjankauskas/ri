@@ -24,10 +24,10 @@ export default function StockInForm({ products, warehouses, selected, back, clos
       if (e17) { const d = dateValue(e17, "d6"); if (d.ok) { const [y, m, dd] = d.iso!.split("-").map(Number); setExpires(`${y}-${String(m).padStart(2, "0")}-${String(dd || lastDay(y, m)).padStart(2, "0")}`); got.push("vencimiento"); } }
       const q = val("37") ?? val("30"); if (q) { setQty(q); got.push(`${q} unidades`); }
       const g1 = val("01"); setInfo({ tone: r.product ? "ok" : "warn", text: `Leído: ${got.join(" · ")}`, href: !r.product && g1 ? `/gs1?v=reader&code=${g1}&ar=1` : undefined });
-      if (!r.product && g1) {   // no bloquea el escaneo: el aviso aparece cuando responde
-        fetch(`/api/off/lookup?gtin=${g1}`).then((x) => x.json()).then((o) => {
-          if (o.product) setOff(`Open Food Facts: ${[o.product.product_name ?? o.product.generic_name ?? o.product.brands, o.product.brands && o.product.product_name ? o.product.brands : "", o.product.quantity].filter(Boolean).join(" · ")}. Está en el catálogo público, no en tu inventario.`);
-          else if (o.status === "not_found") setOff("Open Food Facts tampoco tiene este código.");
+      if (!r.product && g1) {   // no bloquea el escaneo: primero GS1 Argentina y, si no se puede, Open Food Facts
+        fetch(`/api/catalog/lookup?gtin=${g1}`).then((x) => x.json()).then((o) => {
+          if (o.suggestion) setOff(`${o.suggestion.sourceLabel}: ${[o.suggestion.name, o.suggestion.brand, o.suggestion.quantity].filter(Boolean).join(" · ")}. Está en el catálogo, no en tu inventario.${o.notice ? ` ${o.notice}` : ""}`);
+          else if (o.message) setOff(o.message);
         }).catch(() => {});
       }
     } catch { setInfo({ tone: "warn", text: "No se pudo consultar el código." }); }

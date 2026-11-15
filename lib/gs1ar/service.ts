@@ -42,7 +42,7 @@ const log = async (sb: any, orgId: string, env: Gs1arEnv, action: "token" | "gti
 const creds = (a: Account) => ({ username: a.username, clientid: a.clientid, password: decryptSecret(a.password_enc) });
 
 /** Consulta un GTIN en GS1 Argentina (con caché de 7 días). Valida el GTIN antes de gastar una consulta. */
-export async function lookupGtin(orgId: string, input: string, opts: { force?: boolean } = {}): Promise<Lookup> {
+export async function lookupGtin(orgId: string, input: string, opts: { force?: boolean; timeoutMs?: number } = {}): Promise<Lookup> {
   const v = validateGtin(input); if (!v.ok) return { ok: false, code: "INVALID_GTIN", message: v.error! };
   const digits = input.replace(/[\s-]/g, ""), key = toGtin14(digits);
   let sb: any, acc: Account | null; try { sb = createAdmin(); acc = await activeAccount(sb, orgId); } catch (e: any) { return { ok: false, code: "UNKNOWN", message: e?.message ?? "No se pudo leer la configuración." }; }
@@ -53,7 +53,7 @@ export async function lookupGtin(orgId: string, input: string, opts: { force?: b
   if (!opts.force && fresh) return fromCache();
   const t0 = Date.now();
   try {
-    const r = await lookupWith(acc.environment, creds(acc), storeFor(sb, orgId, acc.environment), digits);
+    const r = await lookupWith(acc.environment, creds(acc), storeFor(sb, orgId, acc.environment), digits, undefined, undefined, opts.timeoutMs);
     await log(sb, orgId, acc.environment, "gtin", key, 200, true, r.found ? `Encontrado: ${r.product.descripcion} (${r.product.marca})` : r.message, Date.now() - t0);
     const now = new Date().toISOString();
     await sb.from("gs1ar_products").upsert({ organization_id: orgId, environment: acc.environment, gtin: key, found: r.found, data: r.found ? r.raw : null, message: r.found ? null : r.message, fetched_at: now });

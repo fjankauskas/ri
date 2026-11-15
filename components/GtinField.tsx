@@ -2,8 +2,6 @@
 import { useEffect, useRef, useState } from "react";
 import { validateGtin } from "@/lib/gs1/check";
 import { prefixInfo } from "@/lib/gs1/prefix";
-import { suggestedName, unitFor, type Gs1arProduct } from "@/lib/gs1ar/normalize";
-import { suggestedName as offName, parseQuantity } from "@/lib/off/normalize";
 // Campo GTIN con escáner de cámara. Celulares / Chrome en Mac y Android: detector nativo. Windows/Linux: decodificador ZXing.
 // También funciona con lectores USB (escriben el código y mandan Enter): el Enter no envía el formulario.
 export default function GtinField({ name = "gtin", initial = "" }: { name?: string; initial?: string }) {
@@ -14,29 +12,18 @@ export default function GtinField({ name = "gtin", initial = "" }: { name?: stri
   const wrap = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [ar, setAr] = useState<{ ok: boolean; text: string } | null>(null);
-  // Trae los datos oficiales de GS1 Argentina y completa nombre y unidad del formulario (sin pisar lo que ya escribiste).
+  // Busca el GTIN: primero GS1 Argentina y, si no está conectado, falla o no lo tiene, Open Food Facts. Completa nombre y unidad sin pisar lo que ya escribiste.
   const fromGs1 = async () => {
     setBusy(true); setAr(null);
     try {
-      const r = await (await fetch(`/api/gs1/ar?gtin=${encodeURIComponent(value.replace(/\D/g, ""))}`)).json();
-      const form = wrap.current?.closest("form"), done: string[] = [];
-      if (!r.ok || !r.found) {   // sin GS1 Argentina (o sin ese producto): catálogo público de Open Food Facts
-        const o = await (await fetch(`/api/off/lookup?gtin=${encodeURIComponent(value.replace(/\D/g, ""))}`)).json().catch(() => null);
-        if (o?.product) {
-          const op = o.product, q = parseQuantity(op.quantity);
-          const setOff = (field: string, val: string, onlyEmpty: boolean) => { const el = form?.elements.namedItem(field) as HTMLInputElement | HTMLSelectElement | null; if (!el || !val || (onlyEmpty && el.value)) return false; el.value = val; el.dispatchEvent(new Event("input", { bubbles: true })); return el.value === val; };
-          if (setOff("name", offName(op), true)) done.push("nombre");
-          if (q && setOff("unit", q.unit, false)) done.push("unidad");
-          return setAr({ ok: true, text: `Open Food Facts: ${[op.brands, op.quantity].filter(Boolean).join(" · ")}${done.length ? ` — se completó: ${done.join(" y ")}.` : "."}` });
-        }
-        return setAr({ ok: false, text: `${r.message ?? "No se pudo consultar a GS1 Argentina."}${o?.status === "not_found" ? " Tampoco figura en Open Food Facts." : ""}` });
-      }
-      const p = r.product as Gs1arProduct;
+      const r = await (await fetch(`/api/catalog/lookup?gtin=${encodeURIComponent(value.replace(/\D/g, ""))}`)).json();
+      if (!r.ok || !r.suggestion) return setAr({ ok: false, text: r.message ?? "No se encontró el producto en GS1 Argentina ni en Open Food Facts." });
+      const s = r.suggestion, form = wrap.current?.closest("form"), done: string[] = [];
       const setField = (field: string, val: string, onlyEmpty: boolean) => { const el = form?.elements.namedItem(field) as HTMLInputElement | HTMLSelectElement | null; if (!el || !val || (onlyEmpty && el.value)) return false; el.value = val; el.dispatchEvent(new Event("input", { bubbles: true })); return el.value === val; };
-      if (setField("name", suggestedName(p), true)) done.push("nombre");
-      if (setField("unit", unitFor(p), false)) done.push("unidad");
-      setAr({ ok: true, text: `GS1 Argentina: ${[p.marca, p.razonSocial, p.estado].filter(Boolean).join(" · ")}${done.length ? ` — se completó: ${done.join(" y ")}.` : "."}` });
-    } catch { setAr({ ok: false, text: "No se pudo consultar a GS1 Argentina." }); } finally { setBusy(false); }
+      if (setField("name", s.name, true)) done.push("nombre");
+      if (s.unit && setField("unit", s.unit, false)) done.push("unidad");
+      setAr({ ok: true, text: `${s.sourceLabel}: ${[s.brand, s.company, s.quantity].filter(Boolean).join(" · ")}${done.length ? ` — se completó: ${done.join(" y ")}.` : "."}${r.notice ? ` ${r.notice}` : ""}` });
+    } catch { setAr({ ok: false, text: "No se pudo consultar el catálogo." }); } finally { setBusy(false); }
   };
   const v = value.trim() ? validateGtin(value) : null, pre = v?.ok ? prefixInfo(value.replace(/\D/g, "")) : null;
   useEffect(() => {

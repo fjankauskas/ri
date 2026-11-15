@@ -40,9 +40,9 @@ async function send(f: FetchLike, url: string, init: any, ms = 15000): Promise<{
 }
 
 /** Pide un token (dura 24 h). El manual muestra los parámetros como QUERY; se envían en el cuerpo y, si el servidor no los acepta así, se reintenta en la URL. */
-export async function requestToken(env: Gs1arEnv, c: Creds, f: FetchLike = fetch as any, now = Date.now()): Promise<{ token: string; expiresAt: Date }> {
+export async function requestToken(env: Gs1arEnv, c: Creds, f: FetchLike = fetch as any, now = Date.now(), timeoutMs = 15000): Promise<{ token: string; expiresAt: Date }> {
   const form = new URLSearchParams({ grant_type: "password", username: c.username, password: c.password, clientid: c.clientid });
-  const attempt = (inQuery: boolean) => send(f, inQuery ? `${ENDPOINTS[env].token}?${form}` : ENDPOINTS[env].token, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", crossDomain: "true" }, body: inQuery ? "" : form.toString() });
+  const attempt = (inQuery: boolean) => send(f, inQuery ? `${ENDPOINTS[env].token}?${form}` : ENDPOINTS[env].token, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", crossDomain: "true" }, body: inQuery ? "" : form.toString() }, timeoutMs);
   let r = await attempt(false);
   if (r.status === 400 && /unsupported_grant_type|invalid_request/i.test(r.text)) r = await attempt(true);
   let j: any = null; try { j = JSON.parse(r.text); } catch { /* sin JSON */ }
@@ -58,8 +58,8 @@ export async function requestToken(env: Gs1arEnv, c: Creds, f: FetchLike = fetch
 
 export type Raw = Record<string, any>;
 /** POST V2/api/Producto/ConsultaGTIN. Devuelve el producto o `found:false` si GS1 no lo tiene; lanza Gs1arError para el resto. */
-export async function consultaGtin(env: Gs1arEnv, token: string, gtin: string, f: FetchLike = fetch as any): Promise<{ found: true; raw: Raw } | { found: false; message: string }> {
-  const r = await send(f, `${ENDPOINTS[env].api}/api/Producto/ConsultaGTIN?GTIN=${encodeURIComponent(gtin)}`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ GTIN: gtin }).toString() });
+export async function consultaGtin(env: Gs1arEnv, token: string, gtin: string, f: FetchLike = fetch as any, timeoutMs = 15000): Promise<{ found: true; raw: Raw } | { found: false; message: string }> {
+  const r = await send(f, `${ENDPOINTS[env].api}/api/Producto/ConsultaGTIN?GTIN=${encodeURIComponent(gtin)}`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ GTIN: gtin }).toString() }, timeoutMs);
   if (r.status === 401) throw new Gs1arError("AUTH", "El token venció.", 401, r.text);
   let j: any = null; try { j = JSON.parse(r.text); } catch { /* sin JSON */ }
   if (r.status === 200 && j && typeof j === "object" && !Array.isArray(j) && (j.GTIN !== undefined || j.GTIN14 !== undefined)) return { found: true, raw: j };
