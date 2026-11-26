@@ -1,7 +1,8 @@
 import { validateGtin } from "../gs1/check";
 import { suggestedName as gs1Name, unitFor as gs1Unit, type Gs1arProduct } from "../gs1ar/normalize";
 import { displayName, parseQuantity, suggestedName as offName } from "../off/normalize";
-import { offStatusText } from "../off/messages";
+import { AUTO_SCOPE, offStatusText, type Scope } from "../off/messages";
+import { sourceLabel, sourceOfCategory, type Category, type OffSource } from "../off/config";
 import type { OffResult } from "../off/lookup";
 import type { OffRow } from "../off/store";
 // Búsqueda de un GTIN con prioridad: primero GS1 Argentina; si no está conectado, falla, tarda o no lo tiene, sigue SIN cortar la búsqueda
@@ -20,10 +21,10 @@ export type CatalogLookup = {
 };
 export type CatalogDeps = {
   gs1: (gtin: string, o: { force?: boolean; timeoutMs: number }) => Promise<Gs1Outcome>;
-  off: (gtin: string, o: { localOnly?: boolean }) => Promise<OffResult>;
+  off: (gtin: string, o: { localOnly?: boolean; category?: Category | "auto" | null }) => Promise<OffResult>;
   now?: () => number;
 };
-export type CatalogOpts = { force?: boolean; gs1TimeoutMs?: number; offLocalOnly?: boolean };
+export type CatalogOpts = { force?: boolean; gs1TimeoutMs?: number; offLocalOnly?: boolean; category?: Category | "auto" | null };
 const GS1_COOLDOWN_MS = 60_000;
 const gs1Down = new Map<string, number>();   // por empresa: tras una falla de GS1 no se insiste durante un minuto (así no se espera el timeout en cada búsqueda)
 export const resetCatalogCooldown = () => gs1Down.clear();
@@ -49,13 +50,13 @@ export async function lookupCatalogWith(deps: CatalogDeps, scope: string, input:
   if (r.gs1.status === "found") { r.source = "gs1ar"; return r; }
 
   // 2) Open Food Facts: catálogo local y, si falta, consulta puntual (salvo que se pida solo el local).
-  try { r.off = await deps.off(digits, { localOnly: opts.offLocalOnly }); } catch (e: any) { r.off = { status: "unavailable", message: String(e?.message ?? e) }; }
+  try { r.off = await deps.off(digits, { localOnly: opts.offLocalOnly, category: opts.category }); } catch (e: any) { r.off = { status: "unavailable", message: String(e?.message ?? e) }; }
   if (r.off && (r.off.status === "local" || r.off.status === "found")) { r.source = "off"; r.offProduct = r.off.product; }
 
-  const why = gs1Why(r.gs1);
-  if (r.source === "off") r.notice = `${why}: se usaron los datos de Open Food Facts.${r.gs1.status === "not_configured" ? " Para ver datos oficiales de GS1 Argentina, un administrador tiene que conectarlo en GS1 → Configuración." : ""}`;
+  const why = gs1Why(r.gs1), chosen = opts.category && opts.category !== "auto" ? sourceOfCategory(opts.category) : null, offScope: Scope = chosen ? { label: sourceLabel(chosen) } : AUTO_SCOPE;
+  if (r.source === "off") r.notice = `${why}: se usaron los datos de ${sourceLabel(r.offProduct!.source)}.${r.gs1.status === "not_configured" ? " Para ver datos oficiales de GS1 Argentina, un administrador tiene que conectarlo en GS1 → Configuración." : ""}`;
   else {
-    const offText = r.off && r.off.status !== "miss" ? offStatusText(r.off) : "Open Food Facts no tiene este producto en el catálogo local.";
+    const offText = r.off && r.off.status !== "miss" ? offStatusText(r.off, offScope) : "No está en el catálogo local de los catálogos abiertos.";
     r.message = `${why}. ${offText}`.replace(/\.\./g, ".");
   }
   return r;
@@ -69,10 +70,10 @@ function gs1Why(g: Gs1State): string {
   }
 }
 
-export type Suggestion = { source: "gs1ar" | "off"; sourceLabel: string; name: string; unit: string | null; brand: string | null; quantity: string | null; company: string | null; status: string | null };
+export type Suggestion = { source: "gs1ar" | "off"; project: OffSource | null; sourceLabel: string; name: string; unit: string | null; brand: string | null; quantity: string | null; company: string | null; status: string | null };
 /** Datos listos para completar un formulario, sin importar de qué fuente salieron. */
 export function toSuggestion(r: CatalogLookup): Suggestion | null {
-  if (r.source === "gs1ar" && r.gs1Product) { const p = r.gs1Product; return { source: "gs1ar", sourceLabel: "GS1 Argentina", name: gs1Name(p) || p.descripcion, unit: gs1Unit(p), brand: p.marca || null, quantity: p.contenidoNeto != null ? `${p.contenidoNeto} ${p.unidadMedida}`.trim() : null, company: p.razonSocial || null, status: p.estado || null }; }
-  if (r.source === "off" && r.offProduct) { const o = r.offProduct; return { source: "off", sourceLabel: "Open Food Facts", name: offName(o) || displayName(o), unit: parseQuantity(o.quantity)?.unit ?? null, brand: (o.brands ?? "").split(",")[0].trim() || null, quantity: o.quantity, company: null, status: null }; }
+  if (r.source === "gs1ar" && r.gs1Product) { const p = r.gs1Product; return { source: "gs1ar", project: null, sourceLabel: "GS1 Argentina", name: gs1Name(p) || p.descripcion, unit: gs1Unit(p), brand: p.marca || null, quantity: p.contenidoNeto != null ? `${p.contenidoNeto} ${p.unidadMedida}`.trim() : null, company: p.razonSocial || null, status: p.estado || null }; }
+  if (r.source === "off" && r.offProduct) { const o = r.offProduct; return { source: "off", project: o.source, sourceLabel: sourceLabel(o.source), name: offName(o) || displayName(o), unit: parseQuantity(o.quantity)?.unit ?? null, brand: (o.brands ?? "").split(",")[0].trim() || null, quantity: o.quantity, company: null, status: null }; }
   return null;
 }

@@ -7,6 +7,7 @@ import { validateGtin } from "@/lib/gs1/check";
 import { completeness } from "@/lib/gs1/master";
 import { gtinTaken } from "@/lib/gs1/data";
 import { lookupCatalog } from "@/lib/catalog/lookup";
+import { sourceLabel } from "@/lib/off/config";
 import { createFromGs1ar, createFromOff, fillFromGs1arProduct, fillFromOffProduct } from "@/lib/catalog/apply";
 const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const back = (f: FormData, def: string) => (/^\/gs1(\?[\w=&%.|\-]*)?$/.test(s(f, "back")) ? s(f, "back") : def);
@@ -19,7 +20,7 @@ async function run(path: string, fn: () => Promise<Result>, ok: string, perm?: s
   const to = (out && out.path) || path;
   redirect(err ? withParam(to, "e", err) : withParam(to, "ok", (out && out.ok) || ok));
 }
-const LABEL = { gs1ar: "GS1 Argentina", off: "Open Food Facts" } as const;
+const labelOf = (r: { source: "gs1ar" | "off" | null; offProduct: { source: string } | null }) => (r.source === "gs1ar" ? "GS1 Argentina" : sourceLabel(r.offProduct?.source ?? "off"));
 const NOT_FOUND = "No se encontró el producto en GS1 Argentina ni en Open Food Facts.";
 
 /** Crea un producto con los datos de la primera fuente que lo tenga: GS1 Argentina y, si no se puede, Open Food Facts. */
@@ -31,7 +32,7 @@ export async function createProductFromCatalog(f: FormData) {
     const r = await lookupCatalog(org.id, g);
     if (!r.source) throw new Error(r.message ?? NOT_FOUND);
     const id = r.source === "gs1ar" ? await createFromGs1ar(sb, org.id, g, r.gs1Product!) : await createFromOff(sb, org.id, g, r.offProduct!);
-    return { path: `/gs1?v=products&id=${id}`, ok: `Producto creado con datos de ${LABEL[r.source]}. Revisá el IVA y el precio en Inventario.` };
+    return { path: `/gs1?v=products&id=${id}`, ok: `Producto creado con datos de ${labelOf(r)}. Revisá el IVA y el precio en Inventario.` };
   }, "Producto creado", ["inventory", "create"]);
 }
 /** Completa los datos maestros de un producto tuyo con la primera fuente disponible. */
@@ -43,7 +44,7 @@ export async function fillFromCatalog(f: FormData) {
     const r = await lookupCatalog(org.id, p.gtin, { force: true });
     if (!r.source) throw new Error(r.message ?? NOT_FOUND);
     const changed = r.source === "gs1ar" ? (await fillFromGs1arProduct(sb, org.id, p.id, r.gs1Product!, !!f.get("overwrite"))) > 0 : (await fillFromOffProduct(sb, org.id, p.id, r.offProduct!)).length > 0;
-    return { ok: changed ? `Ficha completada con datos de ${LABEL[r.source]}.` : `La ficha ya tenía todos los datos que informa ${LABEL[r.source]}.` };
+    return { ok: changed ? `Ficha completada con datos de ${labelOf(r)}.` : `La ficha ya tenía todos los datos que informa ${labelOf(r)}.` };
   }, "Ficha completada", ["gs1", "edit"]);
 }
 /** Completa de una vez las fichas incompletas (hasta 25 por vez). Cada producto: GS1 Argentina primero y, si no, el catálogo local de Open Food Facts. */
@@ -64,6 +65,6 @@ export async function fillAllFromCatalog(f: FormData) {
         else none++;
       } catch { none++; }
     }
-    return { ok: `Fichas completadas: ${done} (GS1 Argentina: ${gs1} · Open Food Facts: ${off}) · sin datos en ninguna fuente: ${none}${note ? ` · GS1 Argentina no estuvo disponible (${note})` : ""}${todo.length === 25 ? ". Había más: repetí la acción para seguir." : "."}` };
+    return { ok: `Fichas completadas: ${done} (GS1 Argentina: ${gs1} · catálogos abiertos: ${off}) · sin datos en ninguna fuente: ${none}${note ? ` · GS1 Argentina no estuvo disponible (${note})` : ""}${todo.length === 25 ? ". Había más: repetí la acción para seguir." : "."}` };
   }, "Fichas completadas", ["gs1", "edit"]);
 }

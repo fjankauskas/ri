@@ -11,12 +11,13 @@ export default function GtinField({ name = "gtin", initial = "" }: { name?: stri
   const video = useRef<HTMLVideoElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
+  const [category, setCategory] = useState("auto");
   const [ar, setAr] = useState<{ ok: boolean; text: string } | null>(null);
   // Busca el GTIN: primero GS1 Argentina y, si no está conectado, falla o no lo tiene, Open Food Facts. Completa nombre y unidad sin pisar lo que ya escribiste.
   const fromGs1 = async () => {
     setBusy(true); setAr(null);
     try {
-      const r = await (await fetch(`/api/catalog/lookup?gtin=${encodeURIComponent(value.replace(/\D/g, ""))}`)).json();
+      const r = await (await fetch(`/api/catalog/lookup?gtin=${encodeURIComponent(value.replace(/\D/g, ""))}&category=${category}`)).json();
       if (!r.ok || !r.suggestion) return setAr({ ok: false, text: r.message ?? "No se encontró el producto en GS1 Argentina ni en Open Food Facts." });
       const s = r.suggestion, form = wrap.current?.closest("form"), done: string[] = [];
       const setField = (field: string, val: string, onlyEmpty: boolean) => { const el = form?.elements.namedItem(field) as HTMLInputElement | HTMLSelectElement | null; if (!el || !val || (onlyEmpty && el.value)) return false; el.value = val; el.dispatchEvent(new Event("input", { bubbles: true })); return el.value === val; };
@@ -62,7 +63,14 @@ export default function GtinField({ name = "gtin", initial = "" }: { name?: stri
         <button type="button" onClick={() => { setMsg("Apuntá la cámara al código de barras"); setOpen(true); }}>📷 Escanear</button>
       </div>
       {v && <p className={`text-sm ${v.ok ? "in" : "out"}`} role="status">{v.ok ? `✔ ${v.kind} válido${pre ? ` · ${pre.label}` : ""}` : `✖ ${v.error}`}</p>}
-      {v?.ok && <button type="button" onClick={fromGs1} disabled={busy} className="justify-self-start">{busy ? "Consultando…" : "🔎 Completar con datos del catálogo (GS1 / Open Food Facts)"}</button>}
+      {v?.ok && (
+        <div className="flex flex-wrap items-center gap-2">
+          <select aria-label="Fuente de información" value={category} onChange={(e) => setCategory(e.target.value)} className="w-auto!">
+            <option value="auto">Fuente: automática</option><option value="food">Alimentos y bebidas</option><option value="petfood">Alimentos para mascotas</option><option value="beauty">Belleza e higiene</option><option value="products">Productos generales</option>
+          </select>
+          <button type="button" onClick={fromGs1} disabled={busy}>{busy ? "Consultando…" : "🔎 Completar con datos del catálogo"}</button>
+        </div>
+      )}
       {ar && <p className={`text-sm ${ar.ok ? "in" : "out"}`} role="status">{ar.text}</p>}
       {open && (
         <div className="ov" role="dialog" aria-modal="true" aria-label="Escanear código de barras">

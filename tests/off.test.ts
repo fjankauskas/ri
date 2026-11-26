@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { gtin13 } from "../lib/gs1/keys";
-import { configFromEnv, userAgent } from "../lib/off/config";
+import { configFromEnv, userAgent, SOURCE_INFO, OFF_SOURCES, sourceOfCategory, type OffSource } from "../lib/off/config";
+import { offStatusText } from "../lib/off/messages";
 import { normalizeRaw, parseQuantity, suggestedName, displayName } from "../lib/off/normalize";
 import { csvSource, jsonlSource, parseDeltaIndex, planDelta, FormatError } from "../lib/off/export";
-import { offLookup } from "../lib/off/lookup";
+import { offLookup, sourcesFor } from "../lib/off/lookup";
 import { syncOnce, decideMode, SyncBusyError, type Plan } from "../lib/off/sync";
 import { memoryStore } from "./memoryStore";
 // Ejecutar: npx tsx tests/off.test.ts   (datos de ejemplo: no depende de Open Food Facts ni de la base)
@@ -12,27 +13,28 @@ let passed = 0;
 const test = async (name: string, fn: () => Promise<void> | void) => { try { await fn(); passed++; console.log("  ✔", name); } catch (e: any) { console.error("  ✖", name, "\n   ", e?.message ?? e); process.exitCode = 1; } };
 const AR = "en:argentina";
 let clock = Date.UTC(2026, 10, 7, 12), advance = (ms: number) => (clock += ms);
-const cfg = (over: Record<string, string> = {}) => configFromEnv({ OFF_CONTACT_EMAIL: "equipo@ejemplo.com.ar", OFF_BATCH_SIZE: "2", ...over });
+const cfg = (over: Record<string, string> = {}) => configFromEnv({ OFF_CONTACT_EMAIL: "equipo@ejemplo.com.ar", OFF_BATCH_SIZE: "2", OFF_SOURCES: "off", ...over });   // por defecto solo Open Food Facts; las pruebas de varios proyectos habilitan los cuatro
 const fastSleep = async () => {};
 const mk = (n: number) => gtin13("7791234", n);
 
 // ----- falsificador de la API v3 -----
 type Reply = { status: number; body?: unknown; retry?: string } | "throw";
-function fakeApi(handler: (code: string, n: number) => Reply | Promise<Reply>) {
-  const log: string[] = []; const counts = new Map<string, number>();
+function fakeApi(handler: (code: string, n: number, source: OffSource) => Reply | Promise<Reply>) {
+  const log: string[] = []; const counts = new Map<string, number>(); const hosts: OffSource[] = [];
   const fetch = async (url: string, init?: any) => {
     const code = decodeURIComponent(/product\/([^?]+)/.exec(url)![1]); log.push(code); const n = (counts.get(code) ?? 0) + 1; counts.set(code, n);
+    const host = new URL(url).hostname, src = OFF_SOURCES.find((s) => host === new URL(SOURCE_INFO[s].api).hostname); assert.ok(src, `host inesperado ${host}`); hosts.push(src!); assert.match(url, /\/api\/v3\/product\//);
     assert.match(init.headers["User-Agent"], /^RedDeInventario\/1\.0 \(equipo@ejemplo\.com\.ar\)$/);
-    const r = await handler(code, n); if (r === "throw") throw new Error("ECONNREFUSED");
+    const r = await handler(code, n, src!); if (r === "throw") throw new Error("ECONNREFUSED");
     return { status: r.status, headers: { get: (h: string) => (h.toLowerCase() === "retry-after" ? r.retry ?? null : null) }, text: async () => (typeof r.body === "string" ? r.body : JSON.stringify(r.body ?? {})) };
   };
-  return { fetch: fetch as any, log };
+  return { fetch: fetch as any, log, hosts };
 }
 const prod = (code: string, extra: Record<string, unknown> = {}) => ({ status: 200, body: { status: "success", product: { code, product_name: "Galletitas", brands: "Marca A", quantity: "300 g", generic_name: "Galletitas dulces", last_modified_t: 1700000000, countries_tags: [AR], ...extra } } });
 const deps = (store: ReturnType<typeof memoryStore>, api: { fetch: any }, c = cfg()) => ({ store, cfg: c, fetch: api.fetch, now: () => clock, sleep: fastSleep, notify: async () => {} });
 const sources = { csv: (rows: string[][], extraLines: string[] = []) => csvSource("test.csv", () => (async function* () { yield "code\tlast_modified_t\tproduct_name\tgeneric_name\tquantity\tbrands\tcountries_tags\turl"; for (const r of rows) yield [...r, "x"].join("\t"); for (const l of extraLines) yield l; })()) };
 const row = (code: string, t: number, name: string | null = "Producto", brands = "Marca", countries = AR, quantity = "500 g", generic = "") => [code, String(t), name ?? "", generic, quantity, brands, countries];
-const plan = (src: ReturnType<typeof csvSource>[], kind: "full" | "delta" = "full", watermark = 1700000500): Plan => ({ kind, label: "prueba", watermark, sources: src });
+const plan = (src: ReturnType<typeof csvSource>[], kind: "full" | "delta" = "full", watermark = 1700000500, source: OffSource = "off"): Plan => ({ source, kind, label: "prueba", watermark, sources: src });
 
 (async () => {
   console.log("Validación y normalización de GTIN");
@@ -70,13 +72,13 @@ const plan = (src: ReturnType<typeof csvSource>[], kind: "full" | "delta" = "ful
   console.log("Consulta bajo demanda (escaneo)");
   await test("producto existente localmente: se devuelve sin consultar a OFF", async () => {
     const s = memoryStore(() => clock); const api = fakeApi(() => prod(mk(10)));
-    await s.insertProducts([{ code: mk(10), gtin14: "0" + mk(10), gtin_kind: "GTIN-13", product_name: "Local", generic_name: null, brands: null, quantity: null, countries_tags: [], in_argentina: true, off_last_modified_at: null, origin: "bulk" }]);
+    await s.insertProducts([{ source: "off", code: mk(10), gtin14: "0" + mk(10), gtin_kind: "GTIN-13", product_name: "Local", generic_name: null, brands: null, quantity: null, countries_tags: [], in_argentina: true, off_last_modified_at: null, origin: "bulk" }]);
     const r = await offLookup(deps(s, api), mk(10)); assert.equal(r.status, "local"); assert.equal(api.log.length, 0);
   });
   await test("no está localmente pero sí en OFF: se consulta, se guarda y la segunda vez es local", async () => {
     const s = memoryStore(() => clock); const api = fakeApi(() => prod(mk(11)));
     const r = await offLookup(deps(s, api), mk(11)); assert.equal(r.status, "found"); assert.equal(api.log.length, 1);
-    const p = await s.getProduct("0" + mk(11)); assert.ok(p && p.origin === "on_demand" && p.product_name === "Galletitas" && p.in_argentina === true);
+    const p = await s.getProduct("off", "0" + mk(11)); assert.ok(p && p.origin === "on_demand" && p.product_name === "Galletitas" && p.in_argentina === true);
     assert.equal((await offLookup(deps(s, api), mk(11))).status, "local"); assert.equal(api.log.length, 1);
   });
   await test("no existe en OFF: caché negativa (no se vuelve a consultar hasta que vence)", async () => {
@@ -134,6 +136,69 @@ const plan = (src: ReturnType<typeof csvSource>[], kind: "full" | "delta" = "ful
     const res = await all; assert.equal(api.log.length, 1); assert.ok(res.every((r) => r.status === "found" || r.status === "local")); assert.equal(res.filter((r) => r.status === "found").length, 1);
   });
 
+  console.log("Varios proyectos (Food, Pet Food, Beauty, Products)");
+  const all = (over: Record<string, string> = {}) => cfg({ OFF_SOURCES: "off,opff,obf,opf", OFF_PRODUCT_RPM: "100", ...over });
+  const only = (src: OffSource, code: string) => (c: string, _n: number, s: OffSource) => (s === src && c.endsWith(code.slice(-6)) ? prod(c) : { status: 404, body: { status: "failure", result: { id: "product_not_found" } } });
+  await test("un producto que solo está en Open Beauty Facts: se consulta en orden, se guarda con su proyecto y la segunda vez es local", async () => {
+    const s = memoryStore(() => clock); const api = fakeApi(only("obf", mk(90))); const d = deps(s, api, all());
+    const r = await offLookup(d, mk(90)); assert.equal(r.status, "found"); assert.equal(r.status === "found" && r.product.source, "obf"); assert.deepEqual(api.hosts, ["off", "opff", "obf"]);
+    assert.ok(s.neg.has("off:0" + mk(90)) && s.neg.has("opff:0" + mk(90)) && !s.neg.has("obf:0" + mk(90)));
+    const again = await offLookup(d, mk(90)); assert.equal(again.status, "local"); assert.equal(api.hosts.length, 3);
+  });
+  await test("si se elige una categoría, se respeta: solo se consulta ese proyecto", async () => {
+    const s = memoryStore(() => clock); const api = fakeApi(only("obf", mk(91))); const d = deps(s, api, all());
+    assert.equal((await offLookup(d, mk(91), { category: "food" })).status, "not_found"); assert.deepEqual(api.hosts, ["off"]);
+    assert.equal((await offLookup(d, mk(91), { category: "beauty" })).status, "found"); assert.deepEqual(api.hosts, ["off", "obf"]);
+    assert.deepEqual(sourcesFor(all(), "petfood"), ["opff"]); assert.deepEqual(sourcesFor(all(), "auto"), ["off", "opff", "obf", "opf"]); assert.equal(sourceOfCategory("products"), "opf");
+  });
+  await test("el mismo GTIN en dos proyectos se guarda por separado; la búsqueda respeta la prioridad y la categoría", async () => {
+    const s = memoryStore(() => clock); const row2 = (source: OffSource, name: string) => ({ source, code: mk(92), gtin14: "0" + mk(92), gtin_kind: "GTIN-13" as const, product_name: name, generic_name: null, brands: null, quantity: null, countries_tags: [], in_argentina: true, off_last_modified_at: null, origin: "bulk" as const });
+    await s.insertProducts([row2("obf", "Crema"), row2("off", "Galletita")]); assert.equal(s.products.size, 2);
+    const d = deps(s, fakeApi(() => "throw"), all());
+    const a = await offLookup(d, mk(92)); assert.ok(a.status === "local" && a.product.source === "off");
+    const b = await offLookup(d, mk(92), { category: "beauty" }); assert.ok(b.status === "local" && b.product.product_name === "Crema");
+  });
+  await test("si ningún proyecto lo tiene: «no existe», y la segunda vez no se hace ninguna consulta (caché negativa por proyecto)", async () => {
+    const s = memoryStore(() => clock); const api = fakeApi(() => ({ status: 404, body: { status: "failure" } })); const d = deps(s, api, all());
+    assert.deepEqual(await offLookup(d, mk(93)), { status: "not_found", cached: false }); assert.equal(api.hosts.length, 4);
+    assert.deepEqual(await offLookup(d, mk(93)), { status: "not_found", cached: true }); assert.equal(api.hosts.length, 4);
+  });
+  await test("un proyecto caído no impide encontrarlo en otro", async () => {
+    const s = memoryStore(() => clock); const api = fakeApi((c, _n, src) => (src === "off" ? "throw" : src === "opff" ? { status: 404, body: {} } : prod(c))); const d = deps(s, api, all());
+    const r = await offLookup(d, mk(94)); assert.ok(r.status === "found" && r.product.source === "obf");
+  });
+  await test("si un proyecto falló y los demás no lo tienen: es «no disponible», nunca «no existe», y solo se recuerda lo que respondieron", async () => {
+    const s = memoryStore(() => clock); const api = fakeApi((_c, _n, src) => (src === "opff" ? { status: 503 } : { status: 404, body: { status: "failure" } })); const d = deps(s, api, all());
+    const r = await offLookup(d, mk(95)); assert.equal(r.status, "unavailable"); assert.match(r.status === "unavailable" ? r.message : "", /Open Pet Food Facts respondió HTTP 503/);
+    assert.ok(s.neg.has("off:0" + mk(95)) && s.neg.has("obf:0" + mk(95)) && s.neg.has("opf:0" + mk(95)) && !s.neg.has("opff:0" + mk(95)));
+  });
+  await test("el tope de consultas es compartido por todos los proyectos: al alcanzarlo no se sigue consultando", async () => {
+    const s = memoryStore(() => clock); const api = fakeApi(() => ({ status: 404, body: { status: "failure" } })); const d = deps(s, api, all({ OFF_PRODUCT_RPM: "2" }));
+    assert.equal((await offLookup(d, mk(96))).status, "rate_limited"); assert.equal(api.hosts.length, 2); assert.equal(s.neg.size, 2);
+  });
+  await test("un 404 que no trae el JSON de la API (página o ruta inexistente) no se toma como «no existe»", async () => {
+    const s = memoryStore(() => clock); const api = fakeApi(() => ({ status: 404, body: "<html>Not found</html>" })); const r = await offLookup(deps(s, api, all({ OFF_SOURCES: "obf" })), mk(97));
+    assert.equal(r.status, "invalid_response"); assert.equal(s.neg.size, 0);
+  });
+  await test("proyectos habilitables: OFF_SOURCES, el límite por defecto corregido a 12 por minuto y los mensajes", async () => {
+    assert.deepEqual(configFromEnv({ OFF_SOURCES: "obf, off" }).sources, ["off", "obf"]); assert.deepEqual(configFromEnv({}).sources, ["off", "opff", "obf", "opf"]); assert.equal(configFromEnv({}).productPerMinute, 12);
+    const only2 = deps(memoryStore(), fakeApi(() => "throw"), cfg({ OFF_SOURCES: "off,obf" })); assert.equal((await offLookup(only2, mk(98), { category: "petfood" })).status, "disabled");
+    assert.match(offStatusText({ status: "not_found", cached: false }, { label: "Open Beauty Facts" })!, /^Open Beauty Facts no tiene este producto\.$/); assert.match(offStatusText({ status: "not_found", cached: false })!, /^Los catálogos abiertos .* no tienen este producto\.$/);
+  });
+  await test("cada proyecto se sincroniza por separado: sus corridas, claves y alertas no se mezclan", async () => {
+    const s = memoryStore(() => clock); const d = deps(s, { fetch: null }, all({ OFF_BATCH_SIZE: "50" }));
+    const rows = [row(mk(1), 100, "Uno"), row(mk(2), 100, "Dos")];
+    const a = await syncOnce(d, plan([sources.csv(rows)], "full", 1, "off")); const b = await syncOnce(d, plan([sources.csv(rows)], "full", 1, "obf"));
+    assert.deepEqual([a.inserted, b.inserted], [2, 2]); assert.equal(s.products.size, 4); assert.ok(s.products.has("obf:0" + mk(1))); assert.equal(a.source, "off"); assert.equal(b.source, "obf");
+    const again = await syncOnce(d, plan([sources.csv(rows)], "full", 1, "obf")); assert.deepEqual([again.inserted, again.unchanged], [0, 2]); assert.equal((await s.latestRun("full", ["completed"], "off"))!.id, a.id);
+    const c = await s.counts(); assert.deepEqual([c.total, c.bySource.off.total, c.bySource.obf.total, c.bySource.opf.total], [4, 2, 2, 0]);
+  });
+  await test("un proyecto pequeño puede no tener productos de Argentina sin que la importación falle (Open Food Facts sí debe tenerlos)", async () => {
+    const s = memoryStore(() => clock); const d = deps(s, { fetch: null }, all());
+    const run = await syncOnce(d, plan([sources.csv([row(mk(1), 1, "X", "M", "en:france")])], "full", 1, "opf")); assert.equal(run.status, "completed"); assert.equal(run.processed, 0);
+    await assert.rejects(() => syncOnce(d, plan([sources.csv([row(mk(1), 1, "X", "M", "en:france")])], "full", 1, "off")), /archivo de Open Food Facts no trae ningún producto de Argentina/);
+  });
+
   console.log("Lectura de exportaciones");
   await test("CSV: solo Argentina, tabuladores, BOM y CRLF; filas con formato inesperado se cuentan aparte", async () => {
     const lines = ["\uFEFFcode\tlast_modified_t\tproduct_name\tgeneric_name\tquantity\tbrands\tcountries_tags\totra\r", `${mk(1)}\t1\tA\t\t1 l\tM\ten:argentina,en:chile\tx\r`, `${mk(2)}\t1\tB\t\t1 l\tM\ten:france\tx\r`, `${mk(3)}\t1\tC\t\t\tM\ten:argentinaa\tx\r`, "fila rota\tsin columnas"];
@@ -168,7 +233,7 @@ const plan = (src: ReturnType<typeof csvSource>[], kind: "full" | "delta" = "ful
   await test("duplicados dentro del archivo y contra lo existente: un solo registro (el más reciente)", async () => {
     const s = memoryStore(() => clock); const d = deps(s, { fetch: null });
     const run = await syncOnce(d, plan([sources.csv([row(mk(1), 100, "Viejo"), row(mk(1), 300, "Nuevo"), row(mk(1), 200, "Medio"), row(mk(2), 50)])]));
-    assert.equal(s.products.size, 2); assert.equal(s.products.get("0" + mk(1))!.product_name, "Nuevo"); assert.equal(run.inserted, 2); assert.equal(run.unchanged, 2);
+    assert.equal(s.products.size, 2); assert.equal(s.products.get("off:0" + mk(1))!.product_name, "Nuevo"); assert.equal(run.inserted, 2); assert.equal(run.unchanged, 2);
   });
   await test("reejecutar la misma importación no duplica ni modifica: todo queda «sin cambios»", async () => {
     const s = memoryStore(() => clock); const d = deps(s, { fetch: null }); const rows = [row(mk(1), 100), row(mk(2), 100), row(mk(3), 100)];
@@ -180,14 +245,14 @@ const plan = (src: ReturnType<typeof csvSource>[], kind: "full" | "delta" = "ful
     const s = memoryStore(() => clock); const d = deps(s, { fetch: null });
     await syncOnce(d, plan([sources.csv([row(mk(1), 100, "Original"), row(mk(2), 100, "Dos")])]));
     const run = await syncOnce(d, plan([sources.csv([row(mk(1), 200, "Modificado"), row(mk(2), 50, "Viejo")])]));
-    assert.deepEqual([run.updated, run.unchanged], [1, 1]); assert.equal(s.products.get("0" + mk(1))!.product_name, "Modificado"); assert.equal(s.products.get("0" + mk(2))!.product_name, "Dos");
-    assert.equal(s.products.get("0" + mk(1))!.first_run, s.runs[0].id);   // la primera importación se conserva
+    assert.deepEqual([run.updated, run.unchanged], [1, 1]); assert.equal(s.products.get("off:0" + mk(1))!.product_name, "Modificado"); assert.equal(s.products.get("off:0" + mk(2))!.product_name, "Dos");
+    assert.equal(s.products.get("off:0" + mk(1))!.first_run, s.runs[0].id);   // la primera importación se conserva
   });
   await test("un producto que desaparece de la exportación se conserva (nunca se borra)", async () => {
     const s = memoryStore(() => clock); const d = deps(s, { fetch: null });
     const r1 = await syncOnce(d, plan([sources.csv([row(mk(1), 100), row(mk(2), 100)])])); advance(86_400_000);
     const r2 = await syncOnce(d, plan([sources.csv([row(mk(1), 100)])]));
-    assert.equal(s.products.size, 2); assert.equal(s.products.get("0" + mk(2))!.last_seen_run, r1.id); assert.equal(s.products.get("0" + mk(1))!.last_seen_run, r2.id);
+    assert.equal(s.products.size, 2); assert.equal(s.products.get("off:0" + mk(2))!.last_seen_run, r1.id); assert.equal(s.products.get("off:0" + mk(1))!.last_seen_run, r2.id);
   });
   await test("importación interrumpida: queda registrada, y al repetirla se reanuda sin duplicar ni contar dos veces", async () => {
     const s = memoryStore(() => clock); const d = deps(s, { fetch: null }); const rows = [1, 2, 3, 4, 5, 6].map((n) => row(mk(n), 100 + n));
@@ -203,15 +268,15 @@ const plan = (src: ReturnType<typeof csvSource>[], kind: "full" | "delta" = "ful
     const slow = csvSource("t", () => (async function* () { yield "code\tlast_modified_t\tproduct_name\tgeneric_name\tquantity\tbrands\tcountries_tags"; await gate; yield row(mk(1), 1).join("\t"); })());
     const first = syncOnce(d, plan([slow])); await new Promise((r) => setTimeout(r, 10));
     await assert.rejects(() => syncOnce(d, plan([sources.csv([row(mk(2), 1)])])), SyncBusyError); release(); await first;
-    const s2 = memoryStore(() => clock); await s2.createRun({ kind: "full", source_label: "x", source_url: null }); advance(31 * 60_000);
+    const s2 = memoryStore(() => clock); await s2.createRun({ source: "off", kind: "full", source_label: "x", source_url: null }); advance(31 * 60_000);
     const run = await syncOnce(deps(s2, { fetch: null }), plan([sources.csv([row(mk(3), 1)])])); assert.equal(run.status, "completed"); assert.equal(s2.runs.find((r) => r.id !== run.id)!.status, "interrupted");
   });
   await test("sincronización diaria por archivos delta: aplica solo los cambios y avanza la marca de tiempo", async () => {
     const s = memoryStore(() => clock); const d = deps(s, { fetch: null });
     await syncOnce(d, plan([sources.csv([row(mk(1), 100, "Uno"), row(mk(2), 100, "Dos")])], "full", 1700000000));
     const delta = jsonlSource("delta1.json", () => (async function* () { yield JSON.stringify({ code: mk(1), last_modified_t: 1700000100, product_name: "Uno (cambiado)", countries_tags: [AR] }); yield JSON.stringify({ code: mk(9), last_modified_t: 1700000200, product_name: "Nuevo", countries_tags: [AR] }); yield JSON.stringify({ code: mk(8), last_modified_t: 1700000200, product_name: "Otro país", countries_tags: ["en:chile"] }); })(), { to: 1700086399 });
-    const run = await syncOnce(d, { kind: "delta", label: "delta", watermark: 1700086399, sources: [delta] });
-    assert.equal(run.status, "completed"); assert.deepEqual([run.inserted, run.updated, run.unchanged], [1, 1, 0]); assert.equal(s.products.size, 3); assert.equal(s.products.get("0" + mk(1))!.origin, "delta"); assert.equal(s.products.has("0" + mk(8)), false);
+    const run = await syncOnce(d, { source: "off", kind: "delta", label: "delta", watermark: 1700086399, sources: [delta] });
+    assert.equal(run.status, "completed"); assert.deepEqual([run.inserted, run.updated, run.unchanged], [1, 1, 0]); assert.equal(s.products.size, 3); assert.equal(s.products.get("off:0" + mk(1))!.origin, "delta"); assert.equal(s.products.has("off:0" + mk(8)), false);
   });
   await test("decisión diaria: completa la primera vez, cada tanto o si los delta no alcanzan; si no, solo cambios", () => {
     const c = cfg(), day = 864e5, run = (daysAgo: number, wm: number | null) => ({ started_at: new Date(clock - daysAgo * day).toISOString(), watermark_t: wm } as any);

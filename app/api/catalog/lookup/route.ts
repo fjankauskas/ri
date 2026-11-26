@@ -7,6 +7,6 @@ import { toSuggestion } from "@/lib/catalog/core";
 export async function GET(req: Request) {
   const { org } = await ctx();
   try { await mustCan("gs1", "view"); } catch (e: any) { return NextResponse.json({ ok: false, suggestion: null, message: e.message }, { status: 403 }); }
-  const u = new URL(req.url), r = await lookupCatalog(org.id, u.searchParams.get("gtin") ?? "", { force: u.searchParams.get("force") === "1" }), s = toSuggestion(r);
+  const u = new URL(req.url), r = await lookupCatalog(org.id, u.searchParams.get("gtin") ?? "", { force: u.searchParams.get("force") === "1", category: (u.searchParams.get("category") ?? "auto") as any }), s = toSuggestion(r);
   return NextResponse.json({ ok: !!s, source: r.source, suggestion: s, gs1: r.gs1, notice: r.notice, message: r.message });
 }

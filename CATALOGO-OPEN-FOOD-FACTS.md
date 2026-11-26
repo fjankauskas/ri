@@ -1,3 +1,5 @@
+> **Actualización:** este catálogo ahora incluye también Open Pet Food Facts, Open Beauty Facts y Open Products Facts. Ver `OPEN-FACTS-MULTIFUENTE.md`.
+
 # Catálogo público de Open Food Facts
 
 Catálogo local de productos alimenticios **asociados a Argentina** en Open Food Facts (OFF), identificados por GTIN y con su procedencia. Guarda solo seis datos: GTIN (`code`), nombre (`product_name`), nombre genérico (`generic_name`), marca (`brands`), cantidad (`quantity`) y última modificación en OFF (`last_modified_t`). No se importan nutrición, ingredientes, alérgenos ni imágenes.
@@ -31,7 +33,7 @@ El importador **no corre dentro de la app web** (el CSV pesa ~0,9 GB comprimido)
 Producto encontrado (local o consultado) · no encontrado (se recuerda 7 días) · límite de consultas · OFF no disponible · respuesta inválida · GTIN inválido · pendiente (otra consulta del mismo código en curso). **Un error externo nunca se interpreta como «no existe».** Después de 3 fallas seguidas se pausa la consulta 2 minutos y se genera una alerta.
 
 ## Controles y límites
-- Límite propio de 60 consultas por minuto (OFF permite 100), **compartido entre todas las instancias** (se cuenta en la base).
+- Límite propio de **12 consultas por minuto** (el límite publicado por Open Food Facts es de **15 por minuto por IP**), **compartido entre todas las instancias** (se cuenta en la base). *Corrección: la entrega anterior decía 60 y 100; la documentación vigente dice 15.*
 - Timeout de 4 s, hasta 2 reintentos con espera exponencial ante 503 o caídas, y sin insistir ante 429.
 - Una sola consulta externa por GTIN aunque lo escaneen varias personas a la vez.
 - Una sola sincronización a la vez; una abandonada hace más de 30 minutos se marca como interrumpida. Si falla o se corta, **repetirla la reanuda** sin duplicar.

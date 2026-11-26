@@ -9,7 +9,7 @@ let passed = 0;
 const test = async (name: string, fn: () => Promise<void> | void) => { resetCatalogCooldown(); try { await fn(); passed++; console.log("  ✔", name); } catch (e: any) { console.error("  ✖", name, "\n   ", e?.message ?? e); process.exitCode = 1; } };
 const G = "7798419930133";
 const gs1Product = normalizeProduct({ GTIN: G, Descripcion: "Cartera", Marca: "La Yuca", Variedad: "Rosa", ContenidoNeto: 500, UnidadMedida: "(GR) GRAMOS", RazonSocial: "AUGE VIVIANA", ESTADO: "Activo" });
-const offRow: OffRow = { code: G, gtin14: "0" + G, gtin_kind: "GTIN-13", product_name: "Galletitas", generic_name: null, brands: "Marca A, Otra", quantity: "300 g", countries_tags: ["en:argentina"], in_argentina: true, off_last_modified_at: "2026-01-01T00:00:00Z", origin: "bulk" };
+const offRow: OffRow = { source: "off", code: G, gtin14: "0" + G, gtin_kind: "GTIN-13", product_name: "Galletitas", generic_name: null, brands: "Marca A, Otra", quantity: "300 g", countries_tags: ["en:argentina"], in_argentina: true, off_last_modified_at: "2026-01-01T00:00:00Z", origin: "bulk" };
 const gs1Found: Gs1Outcome = { ok: true, found: true, product: gs1Product, cached: false, fetchedAt: "2026-11-07T12:00:00Z" };
 const offFound: OffResult = { status: "local", product: offRow };
 let clock = 1_000_000;
@@ -50,7 +50,7 @@ const err = (code: string, message: string): Gs1Outcome => ({ ok: false, code, m
   });
   await test("no hay datos en ninguna fuente: se informa con claridad y no se lanza ningún error", async () => {
     const a = await lookupCatalogWith(deps(err("NO_ACCOUNT", "x"), { status: "not_found", cached: false }).d, "org", G);
-    assert.equal(a.source, null); assert.match(a.message!, /GS1 Argentina todavía no está conectado\. Open Food Facts no tiene este producto/);
+    assert.equal(a.source, null); assert.match(a.message!, /GS1 Argentina todavía no está conectado\. Los catálogos abiertos \(Open Food Facts y afines\) no tienen este producto/);
     const b = await lookupCatalogWith(deps(err("DEBT", "tiene deuda"), { status: "unavailable", message: "No se pudo conectar con Open Food Facts." }).d, "org2", G);
     assert.equal(b.source, null); assert.match(b.message!, /GS1 Argentina no está disponible \(tiene deuda\)\. No se pudo conectar con Open Food Facts\./);
     const c = await lookupCatalogWith(deps("throw", "throw").d, "org3", G); assert.equal(c.source, null); assert.equal(c.off?.status, "unavailable"); assert.ok(c.message);
@@ -73,7 +73,7 @@ const err = (code: string, message: string): Gs1Outcome => ({ ok: false, code, m
   });
   await test("GS1 se consulta con un tope de espera corto y Open Food Facts puede limitarse al catálogo local", async () => {
     const { d, calls } = deps(err("AUTH", "x"), { status: "miss" }); await lookupCatalogWith(d, "org", G, { offLocalOnly: true });
-    assert.equal(calls.gs1Opts[0].timeoutMs, 6000); assert.deepEqual(calls.offOpts[0], { localOnly: true });
+    assert.equal(calls.gs1Opts[0].timeoutMs, 6000); assert.equal(calls.offOpts[0].localOnly, true);
     const x = deps(err("AUTH", "x"), offFound); await lookupCatalogWith(x.d, "org9", G, { gs1TimeoutMs: 2500 }); assert.equal(x.calls.gs1Opts[0].timeoutMs, 2500);
   });
   await test("datos para completar formularios, vengan de la fuente que vengan", async () => {
@@ -82,6 +82,15 @@ const err = (code: string, message: string): Gs1Outcome => ({ ok: false, code, m
     const b = toSuggestion(await lookupCatalogWith(deps(err("NO_ACCOUNT", "x"), offFound).d, "org2", G))!;
     assert.deepEqual([b.source, b.sourceLabel, b.name, b.unit, b.brand, b.quantity], ["off", "Open Food Facts", "Galletitas Marca A 300 g", "g", "Marca A", "300 g"]);
     assert.equal(toSuggestion(await lookupCatalogWith(deps(err("NO_ACCOUNT", "x"), { status: "not_found", cached: false }).d, "org3", G)), null);
+  });
+  await test("si el producto está en otro proyecto Open Facts (belleza), el aviso y los datos indican cuál", async () => {
+    const obf: OffRow = { ...offRow, source: "obf", product_name: "Crema de manos", brands: "Marca B", quantity: "100 ml" };
+    const { d } = deps(err("NO_ACCOUNT", "x"), { status: "found", product: obf }); const r = await lookupCatalogWith(d, "org", G);
+    assert.equal(r.source, "off"); assert.match(r.notice!, /se usaron los datos de Open Beauty Facts/); const sg = toSuggestion(r)!; assert.deepEqual([sg.project, sg.sourceLabel, sg.unit], ["obf", "Open Beauty Facts", "ml"]);
+  });
+  await test("la categoría elegida se pasa a los catálogos abiertos y los mensajes nombran solo ese proyecto", async () => {
+    const { d, calls } = deps(err("NO_ACCOUNT", "x"), { status: "not_found", cached: false }); const r = await lookupCatalogWith(d, "org", G, { category: "beauty" });
+    assert.equal(calls.offOpts[0].category, "beauty"); assert.match(r.message!, /Open Beauty Facts no tiene este producto/); assert.doesNotMatch(r.message!, /Open Food Facts/);
   });
   console.log(`\n${passed} pruebas correctas${process.exitCode ? " — HAY FALLAS" : ""}`);
 })();

@@ -26,13 +26,13 @@ const UA = "RedDeInventario/1.0 (equipo@ejemplo.com.ar)";
     if (req.url?.startsWith("/delta/openfoodfacts_products_")) { res.writeHead(200, { "Content-Type": "application/gzip" }); return res.end(delta); }
     res.writeHead(404); res.end("no existe");
   }).listen(0); await new Promise((r) => server.once("listening", r)); const base = `http://127.0.0.1:${(server.address() as any).port}`;
-  const csvPlan = () => ({ kind: "full" as const, label: "csv", watermark: 1700000000, sources: [csvSource("csv", () => (async function* () { yield* (await openLines(`${base}/data.csv.gz`, UA)).lines; })(), { file: "csv" })] });
+  const csvPlan = () => ({ source: "off" as const, kind: "full" as const, label: "csv", watermark: 1700000000, sources: [csvSource("csv", () => (async function* () { yield* (await openLines(`${base}/data.csv.gz`, UA)).lines; })(), { file: "csv" })] });
   try {
     await test("descarga el CSV comprimido en streaming, filtra Argentina y guarda solo los campos permitidos", async () => {
       const s = memoryStore(); const run = await syncOnce({ store: s, cfg }, csvPlan());
       assert.equal(run.status, "completed"); assert.equal(run.processed, 200); assert.equal(run.inserted, 200); assert.equal(s.products.size, 200); assert.equal(run.rows_read, 300);
-      const p = s.products.get("0" + mk(2))!; assert.deepEqual([p.product_name, p.quantity, p.brands, p.countries_tags], ["Producto 2", "500 g", "Marca", ["en:argentina", "en:chile"]]); assert.equal("ingredients_text" in p, false);
-      assert.ok(!s.products.has("0" + mk(1)));   // el 1.º es de Francia
+      const p = s.products.get("off:0" + mk(2))!; assert.deepEqual([p.product_name, p.quantity, p.brands, p.countries_tags], ["Producto 2", "500 g", "Marca", ["en:argentina", "en:chile"]]); assert.equal("ingredients_text" in p, false);
+      assert.ok(!s.products.has("off:0" + mk(1)));   // el 1.º es de Francia
       assert.ok(seen.every((x) => x.endsWith(UA)));  // se identifica con un User-Agent descriptivo
     });
     await test("una descarga cortada a la mitad deja la ejecución como fallida y la repetición la completa sin duplicar", async () => {
@@ -50,9 +50,9 @@ const UA = "RedDeInventario/1.0 (equipo@ejemplo.com.ar)";
       const files = parseDeltaIndex(await (await fetch(`${base}/delta/index.txt`)).text(), `${base}/delta/`), p = planDelta(files, 1799950000);
       assert.equal(p.needFull, false); assert.equal(p.files.length, 1);
       const sources = p.files.map((f) => jsonlSource(f.name, () => (async function* () { yield* (await openLines(f.url, UA)).lines; })(), { file: f.name, to: f.to }));
-      const run = await syncOnce({ store: s, cfg }, { kind: "delta", label: "delta", watermark: p.files[0].to, sources });
-      assert.deepEqual([run.inserted, run.updated, run.unchanged, run.rejected], [1, 1, 0, 0]); assert.equal(s.products.get("0" + mk(2))!.product_name, "Producto 2 (cambiado)");
-      assert.equal(s.products.get("0" + mk(999))!.product_name, "Nuevo"); assert.equal(s.products.has("0" + mk(998)), false); assert.equal(planDelta(files, 1800000100).files.length, 0);
+      const run = await syncOnce({ store: s, cfg }, { source: "off", kind: "delta", label: "delta", watermark: p.files[0].to, sources });
+      assert.deepEqual([run.inserted, run.updated, run.unchanged, run.rejected], [1, 1, 0, 0]); assert.equal(s.products.get("off:0" + mk(2))!.product_name, "Producto 2 (cambiado)");
+      assert.equal(s.products.get("off:0" + mk(999))!.product_name, "Nuevo"); assert.equal(s.products.has("off:0" + mk(998)), false); assert.equal(planDelta(files, 1800000100).files.length, 0);
     });
   } finally { server.close(); }
   console.log(`\n${passed} pruebas correctas${process.exitCode ? " — HAY FALLAS" : ""}`);

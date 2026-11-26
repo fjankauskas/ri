@@ -20,7 +20,7 @@ export async function createFromOff(sb: any, orgId: string, gtin: string, p: Off
   if (dup?.length) throw new Error("Ya existe un producto con ese código interno.");
   const { data, error } = await sb.from("products").insert({ organization_id: orgId, sku: gtin, name: offName(p) || `Producto ${gtin}`, unit: q?.unit ?? "u", gtin, min_stock: 0, iva: "21" }).select("id").single();
   if (error) throw new Error(error.code === "23505" ? "Ya existe un producto con ese código o GTIN." : error.message);
-  await sb.from("product_gs1").upsert({ product_id: data.id, organization_id: orgId, brand: firstBrand(p.brands), ...(q ? { net_content: q.value, net_content_uom: q.uom } : {}), data_source: "off", data_source_at: new Date().toISOString() });
+  await sb.from("product_gs1").upsert({ product_id: data.id, organization_id: orgId, brand: firstBrand(p.brands), ...(q ? { net_content: q.value, net_content_uom: q.uom } : {}), data_source: p.source, data_source_at: new Date().toISOString() });
   return data.id;
 }
 /** Completa los datos maestros con los de GS1 (solo los vacíos, salvo overwrite). Devuelve cuántos datos cambió. */
@@ -36,6 +36,6 @@ export async function fillFromOffProduct(sb: any, orgId: string, productId: stri
   const q = parseQuantity(p.quantity), next: Record<string, unknown> = {}, changed: string[] = [];
   if (!cur?.brand && firstBrand(p.brands)) { next.brand = firstBrand(p.brands); changed.push("marca"); }
   if (cur?.net_content == null && q) { next.net_content = q.value; next.net_content_uom = q.uom; changed.push("contenido neto"); }
-  if (changed.length) { const { error } = await sb.from("product_gs1").upsert({ product_id: productId, organization_id: orgId, ...next, data_source: mergeSource(cur?.data_source, "off"), data_source_at: new Date().toISOString() }); if (error) throw new Error(error.message); }
+  if (changed.length) { const { error } = await sb.from("product_gs1").upsert({ product_id: productId, organization_id: orgId, ...next, data_source: mergeSource(cur?.data_source, p.source), data_source_at: new Date().toISOString() }); if (error) throw new Error(error.message); }
   return changed;
 }
