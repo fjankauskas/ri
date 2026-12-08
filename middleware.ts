@@ -15,7 +15,8 @@ export async function middleware(req: NextRequest) {
 
   if (
     path.startsWith("/id/") ||
-    path === "/api/gs1/resolve"
+    path === "/api/gs1/resolve" ||
+    path.startsWith("/auth/")
   ) {
     return NextResponse.next();
   }

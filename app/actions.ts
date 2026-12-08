@@ -31,14 +31,7 @@ export async function signIn(f: FormData) {
   await sb.rpc("claim_member_invites");   // si te invitaron a una empresa, te une ahora
   redirect("/");
 }
-export async function signUp(f: FormData) {
-  const sb = await supabaseServer();
-  const { data, error } = await sb.auth.signUp({ email: s(f, "email"), password: s(f, "password") });
-  const q = s(f, "invite") ? "?invite=" + encodeURIComponent(s(f, "invite")) : "";
-  if (error) redirect("/login?e=" + encodeURIComponent(error.message));
-  if (data.session) { const { data: joined } = await sb.rpc("claim_member_invites"); if (Number(joined) > 0) redirect("/"); }
-  redirect(data.session ? "/onboarding" + q : "/login?ok=" + encodeURIComponent("Revisá tu email para confirmar la cuenta y después ingresá"));
-}
+// Crear cuenta, recuperar contraseña y «Mi cuenta»: ver app/account-actions.ts
 export async function signOut() { const sb = await supabaseServer(); await sb.auth.signOut(); redirect("/login"); }
 export async function createOrg(f: FormData) {
   const sb = await supabaseServer();

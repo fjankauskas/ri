@@ -1,18 +1,18 @@
-import { signIn, signUp } from "../actions";
-import ThemeToggle from "@/components/ThemeToggle";
-import Alert from "@/components/Alert";
+import Link from "next/link";
+import { signIn } from "../actions";
+import AuthFrame from "@/components/AuthFrame";
 export default async function Login({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { e, ok, invite } = await searchParams;
+  const q = invite ? "?invite=" + encodeURIComponent(invite) : "";
   return (
-    <main className="mx-auto max-w-md px-5 pb-20 pt-24">
-      <div className="fixed right-5 top-5"><ThemeToggle /></div>
-      <h1 className="mb-4 text-5xl">Red de Inventario</h1><p className="mu">Ingresá o creá tu cuenta para conectar tu inventario con proveedores y clientes.</p>
-      <div className="mt-6 grid gap-3">{e && <Alert tone="danger" title="No se pudo ingresar">{e}</Alert>}{ok && <Alert tone="success" title="Listo">{ok}</Alert>}</div>
-      <div className="mt-6 rounded-xl border border-line bg-card p-6"><form className="f"><input type="hidden" name="invite" value={invite ?? ""} />
+    <AuthFrame title="Red de Inventario" intro="Ingresá o creá tu cuenta para conectar tu inventario con proveedores y clientes." e={e} ok={ok} errTitle="No se pudo ingresar">
+      <form className="f" action={signIn}><input type="hidden" name="invite" value={invite ?? ""} />
         <label>Email<input name="email" type="email" required autoComplete="email" /></label>
-        <label>Contraseña<input name="password" type="password" required minLength={8} autoComplete="current-password" /></label>
-        <button className="p" formAction={signIn}>Ingresar</button><button formAction={signUp}>Crear cuenta</button>
-      </form></div>
-    </main>
+        <label>Contraseña<input name="password" type="password" required autoComplete="current-password" /></label>
+        <div className="-mt-2 text-right text-sm"><Link href="/login/forgot">¿Olvidaste tu contraseña?</Link></div>
+        <button className="p">Ingresar</button>
+      </form>
+      <p className="mu mt-6 border-t border-line pt-4 text-center text-sm">¿No tenés cuenta? <Link href={"/login/signup" + q}>Crear cuenta</Link></p>
+    </AuthFrame>
   );
 }

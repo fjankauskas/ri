@@ -17,6 +17,7 @@ export default function Shell({ org, e, ok, redBadge, children }: { org: string;
           <SiteNav redBadge={redBadge} />
           <div className="ml-auto flex items-center gap-4">
             <span className="hidden text-sm text-mute sm:inline">{org}</span>
+            <Link href="/account" className="text-sm">Mi cuenta</Link>
             <ThemeToggle />
             <form action={signOut}><button>Salir</button></form>
           </div>
