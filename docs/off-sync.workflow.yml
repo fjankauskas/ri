@@ -1,26 +1,52 @@
-# Copiar a <raíz del repositorio>/.github/workflows/off-sync.yml
-# Sincroniza todos los días el catálogo de Open Food Facts. Secretos necesarios (Settings → Secrets → Actions):
-#   NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, OFF_CONTACT_EMAIL  (y opcional OFF_ALERT_WEBHOOK_URL)
-# Si la app está en la raíz del repositorio (no en una carpeta «ri»), borrá las líneas «working-directory».
+# Plantilla de referencia: el workflow activo está en .github/workflows/off-sync.yml
+# Sincroniza todos los días los catálogos Open Facts. Secretos (Settings → Secrets and variables → Actions):
+#   obligatorios: NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, OFF_CONTACT_EMAIL
+#   opcionales:   OFF_ALERT_WEBHOOK_URL   ·  variable (no secreta) OFF_SOURCES
+# Primera carga: Actions → «Sincronizar Open Food Facts» → Run workflow → modo «full».
+# La app está en la raíz del repositorio. Si algún día queda dentro de una carpeta (p. ej. «ri»), cambiá APP_DIR.
 name: Sincronizar Open Food Facts
 on:
   schedule:
-    - cron: "30 6 * * *"      # todos los días 06:30 UTC (03:30 en Argentina)
-  workflow_dispatch: {}
+    - cron: "30 6 * * *"          # todos los días 06:30 UTC = 03:30 en Argentina
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "auto (decide solo), full (carga completa), delta (solo cambios), check (no importa), status"
+        type: choice
+        options: [auto, full, delta, check, status]
+        default: auto
+      source:
+        description: "all, off, opff, obf u opf"
+        default: all
 concurrency: { group: off-sync, cancel-in-progress: false }
+env:
+  APP_DIR: "."
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
-    defaults: { run: { working-directory: ri } }
+    timeout-minutes: 180             # la primera carga completa de las 4 fuentes es la más larga
+    defaults:
+      run:
+        working-directory: ${{ env.APP_DIR }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm install --no-audit --no-fund
-      - run: npx --yes tsx scripts/off-sync.ts auto
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ env.APP_DIR }}/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Sincronizar
+        run: npx --yes tsx scripts/off-sync.ts "${{ inputs.mode || 'auto' }}" "${{ inputs.source || 'all' }}"
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           OFF_CONTACT_EMAIL: ${{ secrets.OFF_CONTACT_EMAIL }}
           OFF_ALERT_WEBHOOK_URL: ${{ secrets.OFF_ALERT_WEBHOOK_URL }}
+          OFF_SOURCES: ${{ vars.OFF_SOURCES }}
+      - name: Estado del catálogo
+        if: always() && (inputs.mode || 'auto') != 'check'
+        run: npx --yes tsx scripts/off-sync.ts status
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
