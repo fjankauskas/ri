@@ -64,7 +64,7 @@ export default async function ProductsView({ sb, org, role, P }: ViewCtx): Promi
               <td className="n">{(canEdit || canDelete) && <Link href={L({ id: p.id, modal: null })}>Editar</Link>}</td>
             </tr>
           ))}
-          {!rows.length && <Empty cols={7}>{PR.length ? "Ningún producto coincide con la búsqueda o el filtro." : "Todavía no tenés productos. Usá «Nuevo producto» o «Importar CSV» a la derecha para empezar."}</Empty>}
+          {!rows.length && <Empty cols={7}>{PR.length ? "Ningún producto coincide con la búsqueda o el filtro." : "Todavía no tenés productos. Usá «Nuevo producto» o «Cargar stock antiguo» a la derecha para empezar."}</Empty>}
         </tbody>
       </table></div>
       <p className="mt-3 text-sm text-mute">{rows.length} de {PR.length} productos</p>
@@ -149,7 +149,7 @@ export default async function ProductsView({ sb, org, role, P }: ViewCtx): Promi
           {canCreate && <ActionLink href={L({ modal: "product", id: null })} icon="plus">Nuevo producto</ActionLink>}
           {canCreate && <ActionLink href={L({ modal: "stock" })} icon="upload" tone="teal">Ingresar stock</ActionLink>}
           {canEdit && <ActionLink href={L({ modal: "move" })} icon="swap" tone="cyan">Transferir o ajustar</ActionLink>}
-          {canCreate && <ActionLink href={L({ modal: "import", id: null })} icon="export" tone="gray">Importar CSV</ActionLink>}
+          {canCreate && <ActionLink href="/inventory?v=import" icon="export" tone="gray">Cargar stock antiguo (Excel, JSON, CSV)</ActionLink>}
           {canCreate && <ActionLink href={L({ modal: "warehouse" })} icon="partners" tone="gray">Nuevo depósito</ActionLink>}
         </div>
       </Card>}
