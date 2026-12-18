@@ -1,9 +1,9 @@
 import Form from "next/form";
 import Alert from "@/components/Alert";
 import { Card, Pill } from "@/components/ui";
-import { inviteAccountant, setAccountantAccess, revokeAccountant } from "@/app/accounting-actions";
+import { inviteAccountant, setAccountantAccess, revokeAccountant, requestQuote, rateAccountant } from "@/app/accounting-actions";
 import { myPerms } from "@/lib/perms-server";
-import { ACCT_PERMS, LINK_STATUS, VERIFICATION } from "@/lib/acct";
+import { ACCT_PERMS, LINK_STATUS, VERIFICATION, stars } from "@/lib/acct";
 import { day } from "@/lib/format";
 import type { View, ViewCtx } from "@/lib/view";
 
@@ -44,7 +44,7 @@ export default async function AccountantsView({ sb, org, role, P }: ViewCtx): Pr
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-lg">{a.full_name ?? a.email}</h2>
-                <p className="text-sm text-mute">{[a.firm_name, a.email, a.phone].filter(Boolean).join(" · ")}</p>
+                <p className="text-sm text-mute">{[a.firm_name && `${a.firm_name}${a.firm_members > 1 ? ` (estudio de ${a.firm_members} personas)` : ""}`, a.email, a.phone].filter(Boolean).join(" · ")}</p>
                 {a.license_number && <p className="text-sm text-mute">Matrícula {a.license_number}{a.professional_registry ? ` · ${a.professional_registry}` : ""}</p>}
               </div>
               <div className="flex flex-wrap gap-2"><Pill tone={expired ? "red" : tone}>{expired ? "Acceso vencido" : st}</Pill>{a.full_name && <Pill tone={vtone}>{vt}</Pill>}</div>
@@ -60,6 +60,13 @@ export default async function AccountantsView({ sb, org, role, P }: ViewCtx): Pr
                 </div>
               )}
             </form>
+            {canApprove && a.accepted_at && a.accountant_user_id && (
+              <form action={rateAccountant} className="mt-4 flex flex-wrap items-end gap-3 border-t border-line pt-4"><input type="hidden" name="back" value={BACK} /><input type="hidden" name="user" value={a.accountant_user_id} />
+                <label className="text-sm">Tu calificación<select name="rating" defaultValue={a.my_rating ?? 5} className="w-40!">{[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{"★".repeat(n)}{"☆".repeat(5 - n)}</option>)}</select></label>
+                <label className="min-w-56 flex-1 text-sm">Comentario <span className="mu">(público, sin el nombre de tu empresa)</span><input name="comment" maxLength={1000} /></label>
+                <button className="btn btn-gray">{a.my_rating ? "Actualizar calificación" : "Calificar"}</button>
+              </form>
+            )}
           </Card>
         );
       })}
@@ -77,11 +84,19 @@ export default async function AccountantsView({ sb, org, role, P }: ViewCtx): Pr
             {S.map((c) => (
               <Card key={c.user_id}>
                 <div className="flex items-start justify-between gap-2"><div><h3 className="font-medium">{c.full_name}</h3><p className="text-sm text-mute">{[c.firm_name, [c.city, c.province].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}</p></div>{c.verified ? <Pill tone="green">Matrícula verificada</Pill> : <Pill tone="gray">Sin verificar</Pill>}</div>
+                <p className="mt-1 text-sm text-amber-500">{stars(c.rating_avg)}{c.rating_count ? <span className="text-mute"> ({c.rating_count} {c.rating_count === 1 ? "opinión" : "opiniones"})</span> : null}{c.clients ? <span className="text-mute"> · {c.clients} empresas en la plataforma</span> : null}</p>
                 {c.specialties && <p className="mt-2 text-sm"><span className="text-mute">Atiende:</span> {c.specialties}</p>}
                 {c.bio && <p className="mt-2 text-sm text-mute">{c.bio}</p>}
-                <form action={inviteAccountant} className="mt-3"><input type="hidden" name="back" value={BACK} /><input type="hidden" name="user" value={c.user_id} />
+                <details className="mt-3"><summary className="btn btn-green btn-sm inline-flex">Pedir presupuesto</summary>
+                  <form action={requestQuote} className="f mt-3"><input type="hidden" name="back" value="/accounting?v=quotes" /><input type="hidden" name="user" value={c.user_id} />
+                    <label>Rubro<input name="business_type" maxLength={120} placeholder="Ej.: almacén, distribuidora" /></label>
+                    <div className="grid gap-3 sm:grid-cols-3"><label>Condición IVA<select name="iva_condition" defaultValue=""><option value="">—</option><option value="RI">Resp. inscripto</option><option value="MONO">Monotributo</option><option value="EXENTO">Exento</option></select></label>
+                      <label>Comprobantes por mes<input name="monthly_invoices" type="number" min={0} /></label><label>Empleados<input name="employees" type="number" min={0} /></label></div>
+                    <label>Mensaje<textarea name="message" rows={2} maxLength={2000} /></label>
+                    <button className="btn btn-green btn-sm">Enviar pedido</button></form></details>
+                <form action={inviteAccountant} className="mt-2"><input type="hidden" name="back" value={BACK} /><input type="hidden" name="user" value={c.user_id} />
                   {["invoices", "documents", "tasks"].map((k) => <input key={k} type="hidden" name={`perm_${k}`} value="on" />)}
-                  <button className="btn btn-green btn-sm">Invitar (facturas, documentos y tareas)</button></form>
+                  <button className="btn btn-gray btn-sm">Ya lo conozco: invitar directo</button></form>
               </Card>
             ))}
           </div>

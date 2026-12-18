@@ -15,7 +15,7 @@ export default function Workspace({ base, items, active, org, params, badges, vi
 }) {
   const redBadge = badges.requests + badges.incoming + badges.dispatch;
   return (
-    <Shell org={org} e={params.e} ok={params.ok} redBadge={redBadge} portal={portal}>
+    <Shell org={org} e={params.e} ok={params.ok} redBadge={redBadge} portal={portal} navBadges={{ "/accounting": badges.accounting ?? 0, "/contador": badges.portal ?? 0 }}>
       <div className="mx-auto grid max-w-[1440px] gap-6 px-5 pb-20 pt-8 lg:grid-cols-[14rem_minmax(0,1fr)]">
         <nav aria-label="Submenús" className="flex gap-2 overflow-x-auto lg:flex-col lg:self-start lg:overflow-visible lg:sticky lg:top-24">
           {items.map((it) => {

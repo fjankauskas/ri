@@ -1,11 +1,14 @@
 import Alert from "@/components/Alert";
 import { Card, Pill } from "@/components/ui";
 import { saveAccountantProfile } from "@/app/accounting-actions";
-import { VERIFICATION } from "@/lib/acct";
+import { VERIFICATION, stars } from "@/lib/acct";
+import { day } from "@/lib/format";
 import type { View } from "@/lib/view";
 import type { AcctViewCtx } from "../page";
 
-export default async function ProfileView({ profile: p, user }: AcctViewCtx): Promise<View> {
+export default async function ProfileView({ sb, profile: p, user }: AcctViewCtx): Promise<View> {
+  const { data: rt } = p ? await sb.rpc("accountant_public_ratings", { p_user: user.id }) : { data: null };
+  const R = (rt as any[]) ?? [], avg = R.length ? Math.round((R.reduce((a, r) => a + r.rating, 0) / R.length) * 10) / 10 : null;
   const [vt, vtone] = VERIFICATION[p?.verification_status ?? "UNVERIFIED"];
   const main = (
     <div className="grid max-w-3xl gap-6">
@@ -29,8 +32,12 @@ export default async function ProfileView({ profile: p, user }: AcctViewCtx): Pr
       </Card>
     </div>
   );
-  const aside = p ? (
+  const aside = p ? (<>
+    <Card title="Tus calificaciones" sub="Las dejan las empresas con las que trabajaste. Se muestran en «Buscar contador» sin el nombre de la empresa.">
+      <p className="text-amber-500">{stars(avg)}{R.length ? <span className="text-mute"> ({R.length})</span> : null}</p>
+      {R.slice(0, 5).map((r, i) => <p key={i} className="mt-2 text-sm"><span className="text-amber-500">{"★".repeat(r.rating)}</span> {r.comment ?? ""} <span className="text-xs text-mute">{day(r.created_at)}</span></p>)}
+    </Card>
     <Card title="Verificación de matrícula"><Pill tone={vtone}>{vt}</Pill><p className="mt-3 text-sm text-mute">La matrícula la verifica el equipo de la plataforma. Si la cambiás, vuelve a quedar en verificación. Las empresas ven el estado al invitarte.</p></Card>
-  ) : undefined;
+  </>) : undefined;
   return { title: "Perfil profesional", intro: "Así te ven las empresas que atendés.", main, aside };
 }

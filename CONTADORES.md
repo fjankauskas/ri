@@ -1,16 +1,19 @@
-# Módulo de contadores (v18)
+# Módulo de contadores (v18 y v19)
 
 La empresa vincula a uno o varios contadores **sin compartir contraseñas ni crear usuarios duplicados**. Cada contador entra con su propia cuenta al **Portal contable** y trabaja con todas sus empresas desde ahí. Cada empresa decide qué puede ver cada contador y puede revocar el acceso en cualquier momento. Todo lo que el contador consulta o hace queda registrado.
 
 ## Qué hay que hacer para activarlo
 
-1. **Correr la migración** `supabase/migrations/0018_contadores.sql` en el SQL Editor de Supabase (después de 0017). No borra datos.
+1. **Correr las migraciones** `supabase/migrations/0018_contadores.sql` y después `0019_contadores_estudios_marketplace_arca.sql` en el SQL Editor de Supabase (después de 0017). No borran datos.
 2. **Archivos:** la migración crea el bucket privado `accounting` en Supabase Storage. Si no aparece en *Storage*, crealo a mano con ese nombre y **privado** (sin reglas: lo usa solo el servidor).
-3. **Variable de entorno** `SUPABASE_SERVICE_ROLE_KEY` en Vercel (la misma que usa ARCA). Sin ella se puede usar todo salvo subir y descargar documentos.
+3. **Variable de entorno** `SUPABASE_SERVICE_ROLE_KEY` en Vercel (la misma que usa ARCA). Sin ella se puede usar todo salvo subir y descargar documentos y mandar emails.
+4. **Emails de aviso (opcional):** crear una cuenta en [Resend](https://resend.com), verificar el dominio y cargar en Vercel `RESEND_API_KEY`, `NOTIFY_FROM` (p. ej. `Red de Inventario <avisos@tudominio.com>`) y `NEXT_PUBLIC_SITE_URL` (la dirección de la app, para el link del email). Sin estas variables no se manda ningún email y todo lo demás funciona igual.
 
 ## Para la empresa: menú «Contador»
 
-- **Mis contadores:** invitar por email (o desde «Buscar contador»), elegir permisos y vencimiento del acceso, cambiar permisos, revocar.
+- **Mis contadores:** invitar por email, elegir permisos y vencimiento del acceso, cambiar permisos, revocar y **calificar** (1 a 5 estrellas + comentario público sin el nombre de la empresa). **Buscar contador** muestra zona, especialidades, estudio, calificación y cantidad de empresas que atiende.
+- **Presupuestos:** pedirle una propuesta de honorarios a un contador publicado (rubro, condición de IVA, comprobantes por mes, empleados, mensaje). Al aceptar la propuesta, el contador queda invitado.
+- **Comprobantes ARCA:** importar el archivo de «Mis Comprobantes» (recibidos o emitidos, CSV o Excel), ver qué falta registrar y registrar con un clic las facturas de proveedor que falten (crea el proveedor por CUIT si no existe; si está en dólares, se pasa a pesos con el tipo de cambio del archivo).
 - **Documentación:** subir comprobantes, extractos, etc. (hasta 4 MB por archivo), descargar lo que deja el estudio (DDJJ, VEP, balances) y ver el estado de revisión de cada documento. Arriba aparecen las **observaciones del estudio** sobre facturas.
 - **Tareas y vencimientos:** lo que pide el contador (información faltante) y lo que hace el estudio.
 - **Mensajes:** conversación con el estudio.
@@ -34,7 +37,9 @@ Dentro de la empresa, la matriz de **Equipo › Roles y permisos** tiene un mód
 - **Perfil profesional:** nombre, estudio, matrícula y consejo, zona y especialidades. Opción de aparecer en «Buscar contador».
 - **Mis clientes:** invitaciones para aceptar o rechazar y empresas activas con tareas abiertas y documentos sin revisar.
 - **Agenda y vencimientos:** tareas abiertas de todas las empresas.
-- **Por empresa** (solo lo autorizado): resumen y datos fiscales, comprobantes (con estado Recibido / Revisado / Observado), resumen de IVA mensual, controles de compras (facturas sin mercadería, mercadería sin factura, diferencias de importe, posibles duplicados), documentación, stock valorizado, ventas y margen, tareas y mensajes. Exporta CSV de comprobantes, IVA y stock.
+- **Pedidos de presupuesto:** responder con honorarios mensuales y qué incluye, o rechazar.
+- **Mi estudio:** crear el estudio y sumar contadores y asistentes por email. Al aceptar una empresa se puede elegir «Aceptar para el estudio»: la ven todos sus integrantes, cada uno con su cuenta. Roles: administrador (suma y quita personas), contador (trabaja y acepta clientes para el estudio) y asistente (trabaja pero no ve la información financiera).
+- **Por empresa** (solo lo autorizado): resumen y datos fiscales, comprobantes (con estado Recibido / Revisado / Observado), resumen de IVA mensual, **importar de ARCA**, controles (facturas sin mercadería, mercadería sin factura, diferencias de importe, posibles duplicados, en ARCA y sin registrar, registradas y no figuran en ARCA, emitidas por fuera del sistema), documentación, stock valorizado, ventas y margen, tareas y mensajes. Exporta CSV de comprobantes, IVA y stock.
 
 ## Notas
 
@@ -44,6 +49,13 @@ Dentro de la empresa, la matriz de **Equipo › Roles y permisos** tiene un mód
 - No se comparten credenciales de ARCA: el contador solo lee lo que la app ya guardó.
 - Seguridad: las lecturas del contador pasan por funciones de la base que verifican el vínculo vigente y el permiso en cada llamada y dejan registro. Los archivos están en un bucket privado y se bajan con links firmados de 1 minuto después de verificar el acceso.
 
-## Qué queda para después (fases 3 y 4 de la propuesta)
+## Avisos
 
-Presupuestos y contratación en el marketplace, calificaciones, estudios con varios contadores y asistentes, notificaciones por email, importación automática de comprobantes desde ARCA y planes pagos.
+- **Globitos en el menú:** «Contador» (empresa) cuenta las tareas que le tocan a la empresa y las propuestas por decidir; el portal cuenta invitaciones de empresas, del estudio y pedidos de presupuesto.
+- **Emails** (si están configurados): invitación al contador, aceptación, mensaje nuevo, tarea nueva para la otra parte, documento subido, observación del estudio, importación de ARCA, pedido/propuesta/decisión de presupuesto e invitación al estudio.
+
+## Qué no incluye
+
+- **Cobro de planes y comisiones:** necesita elegir un medio de pago (Mercado Pago, Stripe, etc.) y definir precios; no se armó nada que cobre.
+- **Descarga automática desde ARCA:** ARCA no ofrece un servicio web para bajar «Mis Comprobantes»; por eso se importa el archivo que se exporta desde la web.
+- **Prueba en Supabase real:** todo se probó en una base local igual a la de Supabase, con Storage simulado.

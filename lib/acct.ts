@@ -62,3 +62,16 @@ export const acctCtx = cache(async () => {
 export function acctPortal(hasOrg: boolean): Portal {
   return { home: "/contador", title: "Portal contable", nav: [["/contador", "Mis clientes"], ...(hasOrg ? [["/inventory", "Mi empresa"] as const] : [])] };
 }
+
+/** Globitos del portal: invitaciones de empresas, del estudio y pedidos de presupuesto sin responder. */
+export const portalBadges = cache(async (sb: any) => {
+  const { data: { user } } = await sb.auth.getUser();
+  const [l, f, q] = await Promise.all([sb.rpc("acct_my_links"), sb.rpc("my_firm_invites"), sb.from("accountant_quote_requests").select("id").eq("status", "REQUESTED").eq("accountant_user_id", user?.id ?? "")]);
+  const invites = ((l.data as any[]) ?? []).filter((x) => x.status === "INVITED").length, firm = ((f.data as any[]) ?? []).length, quotes = ((q.data as any[]) ?? []).length;
+  return { invites, firm, quotes, badges: { alerts: 0, requests: 0, incoming: 0, dispatch: 0, portal: invites + firm + quotes } };
+});
+export const FIRM_ROLE: Record<string, string> = { OWNER: "Administrador", ACCOUNTANT: "Contador", ASSISTANT: "Asistente" };
+export const QUOTE_STATUS: Record<string, [string, PillTone]> = {
+  REQUESTED: ["Esperando propuesta", "amber"], PROPOSED: ["Propuesta recibida", "blue"], ACCEPTED: ["Aceptada", "green"], DECLINED: ["El contador no puede", "gray"], CANCELLED: ["Cerrada", "gray"],
+};
+export const stars = (n: number | null | undefined) => (n == null ? "Sin calificaciones" : `${"★".repeat(Math.round(Number(n)))}${"☆".repeat(5 - Math.round(Number(n)))} ${String(n).replace(".", ",")}`);

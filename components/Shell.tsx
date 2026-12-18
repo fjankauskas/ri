@@ -7,7 +7,7 @@ import { RenderedSignal } from "./NavProgress";
 export type SP = Promise<Record<string, string | undefined>>;
 // Encabezado fijo + avisos de resultado (e = error, ok = éxito). El contenido de cada pantalla lo arma Workspace.
 export type Portal = { home: string; title: string; nav: readonly (readonly [string, string])[] };
-export default function Shell({ org, e, ok, redBadge, children, portal }: { org: string; e?: string; ok?: string; redBadge: number; children: React.ReactNode; portal?: Portal }) {
+export default function Shell({ org, e, ok, redBadge, children, portal, navBadges }: { org: string; e?: string; ok?: string; redBadge: number; children: React.ReactNode; portal?: Portal; navBadges?: Record<string, number> }) {
   const stamp = `${Date.now()}-${Math.random()}`; // cambia en cada respuesta del servidor
   return (
     <>
@@ -19,7 +19,7 @@ export default function Shell({ org, e, ok, redBadge, children, portal }: { org:
             <span aria-hidden="true" className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-accent"><span className="h-2 w-2 rounded-sm bg-accent" /></span>
             {portal?.title ?? "Red de Inventario"}
           </Link>
-          <SiteNav redBadge={redBadge} items={portal?.nav} />
+          <SiteNav redBadge={redBadge} items={portal?.nav} badges={navBadges} />
           <div className="ml-auto flex items-center gap-4">
             <span className="hidden text-sm text-mute sm:inline">{org}</span>
             <Link href="/account" className="text-sm">Mi cuenta</Link>
