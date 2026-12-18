@@ -1,5 +1,5 @@
 // Matriz de permisos (generada: es la misma que usa la base de datos en public.default_perm).
-export const MODULES = [["inventory", "Inventario"], ["sales", "Ventas y clientes"], ["invoicing", "Facturación ARCA"], ["purchases", "Compras y proveedores"], ["network", "Red de empresas"], ["gs1", "GS1"], ["reports", "Reportes"], ["users", "Usuarios y permisos"]] as const;
+export const MODULES = [["inventory", "Inventario"], ["sales", "Ventas y clientes"], ["invoicing", "Facturación ARCA"], ["purchases", "Compras y proveedores"], ["network", "Red de empresas"], ["gs1", "GS1"], ["reports", "Reportes"], ["users", "Usuarios y permisos"], ["accounting", "Contador y documentación"]] as const;
 export const ACTIONS = [["view", "Consultar"], ["create", "Crear"], ["edit", "Editar"], ["delete", "Eliminar"], ["approve", "Autorizar"]] as const;
 export const ROLES = [["admin", "Administrador"], ["manager", "Encargado"], ["worker", "Trabajador"], ["auditor", "Auditor"]] as const;
 export const ROLE_LABEL: Record<string, string> = { owner: "Dueño", admin: "Administrador", manager: "Encargado", worker: "Trabajador", auditor: "Auditor" };
@@ -51,7 +51,12 @@ export const DEFAULTS: Record<string, string[]> = {
   "users:create",
   "users:edit",
   "users:delete",
-  "users:approve"
+  "users:approve",
+  "accounting:view",
+  "accounting:create",
+  "accounting:edit",
+  "accounting:delete",
+  "accounting:approve"
  ],
  "manager": [
   "inventory:view",
@@ -75,7 +80,10 @@ export const DEFAULTS: Record<string, string[]> = {
   "gs1:view",
   "gs1:create",
   "gs1:edit",
-  "reports:view"
+  "reports:view",
+  "accounting:view",
+  "accounting:create",
+  "accounting:edit"
  ],
  "worker": [
   "inventory:view",
@@ -97,7 +105,8 @@ export const DEFAULTS: Record<string, string[]> = {
   "network:view",
   "gs1:view",
   "reports:view",
-  "users:view"
+  "users:view",
+  "accounting:view"
  ]
 };
 export type PermOverride = { role_key: string; module: string; action: string; allowed: boolean };

@@ -58,6 +58,12 @@ export default async function AccountPage({ searchParams }: { searchParams: SP }
           <div className="full"><button>Cambiar contraseña</button></div>
         </form>
       </section>
+
+      <section className={card}>
+        <h2 className="mb-1 text-xl">Portal contable</h2>
+        <p className="mu mb-4 text-sm">Si sos contador, desde ahí trabajás con todas las empresas que te autoricen, con esta misma cuenta.</p>
+        <Link href="/contador" className="btn btn-gray no-underline">Ir al portal contable</Link>
+      </section>
     </div>
   );
 
@@ -68,7 +74,7 @@ export default async function AccountPage({ searchParams }: { searchParams: SP }
   // Sin empresa todavía: misma pantalla sin el menú principal.
   return (
     <>
-      <div className="fixed right-5 top-5 flex items-center gap-4"><Link href="/onboarding">Crear empresa</Link><ThemeToggle /><form action={signOut}><button>Salir</button></form></div>
+      <div className="fixed right-5 top-5 flex items-center gap-4"><Link href="/onboarding">Crear empresa</Link><Link href="/contador">Portal contable</Link><ThemeToggle /><form action={signOut}><button>Salir</button></form></div>
       {(e || ok) && <div className="mx-auto max-w-3xl px-5 pt-20">{e && <Alert tone="danger" title="No se pudo completar la acción">{e}</Alert>}{ok && <Alert tone="success" title="Listo">{ok}</Alert>}</div>}
       {body}
     </>

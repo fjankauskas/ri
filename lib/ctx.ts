@@ -13,6 +13,10 @@ export const ctx = cache(async () => {
   // La regla de seguridad deja ver a los demás miembros de la empresa: se toma la membresía propia.
   const m = ((ms as any[] | null) ?? []).find((x) => x.user_id === user.id);
   const org = m?.organizations as { id: string; display_name: string } | undefined;
-  if (!org) redirect("/onboarding");
+  if (!org) {
+    // Sin empresa propia: si es contador, va a su portal; si no, a crear su empresa.
+    const { data: ap } = await sb.from("accountant_profiles").select("user_id").eq("user_id", user.id).maybeSingle();
+    redirect(ap ? "/contador" : "/onboarding");
+  }
   return { sb, user, org, role: m.role as string };
 });
