@@ -158,6 +158,7 @@ export async function setOffer(f: FormData) {
 export async function createInvite(f: FormData) {
   const { sb, org } = await ctx(); let ok = "", err = "";
   try {
+    await mustCan("network", "create");
     const email = s(f, "email"), token = await inv.call(sb, "create_invitation", { p_org: org.id, p_email: email });
     const link = `${site()}/login?invite=${token}`;
     if (process.env.RESEND_API_KEY && process.env.RESEND_FROM) {

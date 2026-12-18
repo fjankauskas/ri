@@ -4,14 +4,15 @@ import { Card, Pill, ActionLink, FilterMenu, SearchBar, FormFooter, Stepper, Emp
 import { ship, receive } from "@/app/actions";
 import { n, when, posValue, posLabel, POS_P } from "@/lib/format";
 import { mk } from "@/lib/url";
+import { myPerms } from "@/lib/perms-server";
 import type { View, ViewCtx } from "@/lib/view";
 
 const FILTERS: [string, string][] = [["all", "Todos"], ["in", "Entradas"], ["out", "Salidas"], ["transit", "En tránsito"]];
 
-export default async function ShipmentsView({ sb, role, P }: ViewCtx): Promise<View> {
+export default async function ShipmentsView({ sb, org, role, P }: ViewCtx): Promise<View> {
   const L = (patch: Record<string, string | null> = {}) => mk("/network", { ...P, v: "shipments" }, patch);
   const q = (P.q ?? "").trim().toLowerCase(), d = P.d ?? "all", sel = P.ship ?? "", modal = P.modal ?? "";
-  const canWrite = role !== "VIEWER";
+  const canEdit = (await myPerms(sb, org.id, role)).can("network", "edit");
   const [ships, conns, pos, whs] = await Promise.all([
     sb.rpc("my_shipments"), sb.rpc("my_connections"),
     sb.from("inventory_positions").select(POS_P).gt("quantity", 0),
@@ -47,7 +48,7 @@ export default async function ShipmentsView({ sb, role, P }: ViewCtx): Promise<V
               <td className="n">{s.qty_received == null ? "—" : n(s.qty_received)}{s.qty_received != null && s.qty_received < s.qty_shipped && <span className="out"> (−{n(s.qty_shipped - s.qty_received)})</span>}</td>
               <td><Pill tone={s.status === "RECEIVED" ? "green" : "blue"}>{s.status === "RECEIVED" ? "Recibido" : "En tránsito"}</Pill></td>
               <td className="n">
-                {canWrite && s.direction === "IN" && s.status === "IN_TRANSIT"
+                {canEdit && s.direction === "IN" && s.status === "IN_TRANSIT"
                   ? <Link href={L({ ship: s.id })} className="btn btn-green btn-sm no-underline">Recibir</Link>
                   : <Link href={L({ ship: s.id })} className="text-sm">Detalle</Link>}
               </td>
@@ -58,7 +59,7 @@ export default async function ShipmentsView({ sb, role, P }: ViewCtx): Promise<V
       </table></div>
       <p className="mt-3 text-sm text-mute">Si recibís menos de lo enviado, la diferencia queda registrada en el desempeño del proveedor.</p>
 
-      {canWrite && modal === "ship" && (
+      {canEdit && modal === "ship" && (
         <Modal title="Despachar a una empresa" closeHref={back}>
           <form className="f" action={ship}>
             {hidden}
@@ -75,7 +76,7 @@ export default async function ShipmentsView({ sb, role, P }: ViewCtx): Promise<V
 
   const aside = (
     <>
-      {canWrite && (
+      {canEdit && (
         <Card title="Acciones" sub="Qué podés hacer con tus envíos.">
           <div className="grid gap-2">
             <ActionLink href={L({ modal: "ship" })} icon="truck">Despachar a una empresa</ActionLink>
@@ -86,7 +87,7 @@ export default async function ShipmentsView({ sb, role, P }: ViewCtx): Promise<V
       {cur && (
         <Card title={cur.direction === "IN" ? "Envío entrante" : "Envío saliente"} sub={`${cur.product} · lote ${cur.lot} · ${cur.partner}`}>
           <Stepper steps={stepsOf(cur)} />
-          {canWrite && cur.direction === "IN" && cur.status === "IN_TRANSIT" && (
+          {canEdit && cur.direction === "IN" && cur.status === "IN_TRANSIT" && (
             <form className="f mt-5 border-t border-line pt-5" action={receive}>
               {hidden}
               <input type="hidden" name="ship" value={cur.id} />

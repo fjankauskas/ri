@@ -5,6 +5,7 @@ import { Card, Pill, ActionLink, FilterMenu, SearchBar, FormFooter, Stepper, Emp
 import { createOrder, shipOrder, cancelOrder, acceptPurchase, rejectPurchase, cancelPurchase } from "@/app/actions";
 import { n, money, when, posValue, posLabel, POS_P, priceLabel } from "@/lib/format";
 import { mk } from "@/lib/url";
+import { myPerms } from "@/lib/perms-server";
 import type { View, ViewCtx } from "@/lib/view";
 
 type Row = { key: string; src: "req" | "ord"; id: string; dir: string; group: "buy" | "sell"; kind: string; partner: string; product: string; qty: number; unit: string; total: number | null; price: string | null; date: string; st: string; label: string; tone: PillTone; note?: string };
@@ -26,10 +27,11 @@ function steps(r: Row): Step[] {
   ];
 }
 
-export default async function OrdersView({ sb, role, P }: ViewCtx): Promise<View> {
+export default async function OrdersView({ sb, org, role, P }: ViewCtx): Promise<View> {
   const L = (patch: Record<string, string | null> = {}) => mk("/network", { ...P, v: "orders" }, patch);
   const q = (P.q ?? "").trim().toLowerCase(), t = P.t ?? "all", sel = P.o ?? "", modal = P.modal ?? "";
-  const canWrite = role !== "VIEWER";
+  const perms = await myPerms(sb, org.id, role);
+  const canCreate = perms.can("network", "create"), canEdit = perms.can("network", "edit"), canDelete = perms.can("network", "delete"), canApprove = perms.can("network", "approve");
   const [pos, conns, ords, offers, reqs] = await Promise.all([
     sb.from("inventory_positions").select(POS_P).gt("quantity", 0), sb.rpc("my_connections"), sb.rpc("my_orders"), sb.rpc("partner_offers"), sb.rpc("my_purchase_requests"),
   ]);
@@ -64,13 +66,13 @@ export default async function OrdersView({ sb, role, P }: ViewCtx): Promise<View
               <td><Pill tone={r.tone}>{r.label}</Pill></td>
               <td>
                 <div className="flex items-center justify-end gap-2">
-                  {canWrite && r.src === "req" && r.st === "REQUESTED" && r.dir === "RECEIVED" && (<>
+                  {canApprove && r.src === "req" && r.st === "REQUESTED" && r.dir === "RECEIVED" && (<>
                     <form action={acceptPurchase}>{idf(r)}<button className="btn btn-green btn-sm">Aceptar</button></form>
                     <form action={rejectPurchase}>{idf(r)}<button className="btn btn-gray btn-sm">Rechazar</button></form></>)}
-                  {canWrite && r.src === "req" && r.st === "REQUESTED" && r.dir === "SENT" && <form action={cancelPurchase}>{idf(r)}<button className="btn btn-gray btn-sm">Cancelar</button></form>}
-                  {canWrite && r.src === "ord" && r.dir === "OUT" && r.st === "CONFIRMED" && (<>
-                    <form action={shipOrder}>{idf(r)}<button className="btn btn-green btn-sm">Despachar</button></form>
-                    <form action={cancelOrder}>{idf(r)}<button className="btn btn-gray btn-sm">Cancelar</button></form></>)}
+                  {canEdit && r.src === "req" && r.st === "REQUESTED" && r.dir === "SENT" && <form action={cancelPurchase}>{idf(r)}<button className="btn btn-gray btn-sm">Cancelar</button></form>}
+                  {r.src === "ord" && r.dir === "OUT" && r.st === "CONFIRMED" && (<>
+                    {canEdit && <form action={shipOrder}>{idf(r)}<button className="btn btn-green btn-sm">Despachar</button></form>}
+                    {canDelete && <form action={cancelOrder}>{idf(r)}<button className="btn btn-gray btn-sm">Cancelar</button></form>}</>)}
                   {r.src === "ord" && r.dir === "IN" && r.st === "SHIPPED" && <Link href="/network?v=shipments&d=transit" className="btn btn-teal btn-sm no-underline">Recibir</Link>}
                   <Link href={L({ o: r.key, modal: null })} className="text-sm">Detalle</Link>
                 </div>
@@ -82,13 +84,13 @@ export default async function OrdersView({ sb, role, P }: ViewCtx): Promise<View
       </table></div>
       <p className="mt-3 text-sm text-mute">{rows.length} de {all.length} pedidos. Al aceptar una solicitud de compra, el stock se reserva y el pedido pasa a «Confirmado» para despacharlo.</p>
 
-      {canWrite && modal === "purchase" && (
+      {canCreate && modal === "purchase" && (
         <Modal title="Nuevo pedido de compra" closeHref={back}>
           <p className="mb-4 text-sm text-mute">Pedí stock que publicaron tus proveedores conectados. Ellos lo aceptan o lo rechazan.</p>
           {OFF.length ? <PurchaseForm offers={OFF} back={back} initial={P.offer} closeHref={back} /> : <p className="text-mute">Ninguna empresa conectada publicó stock todavía. Conectate desde <Link href="/network?v=partners">Empresas</Link>.</p>}
         </Modal>
       )}
-      {canWrite && modal === "sale" && (
+      {canCreate && modal === "sale" && (
         <Modal title="Nuevo pedido de venta" closeHref={back}>
           <form className="f" action={createOrder}>
             {hidden}
@@ -105,7 +107,7 @@ export default async function OrdersView({ sb, role, P }: ViewCtx): Promise<View
 
   const aside = (
     <>
-      {canWrite && (
+      {canCreate && (
         <Card title="Acciones" sub="Qué podés hacer con tus pedidos.">
           <div className="grid gap-2">
             <ActionLink href={L({ modal: "purchase" })} icon="orders">Nuevo pedido de compra</ActionLink>

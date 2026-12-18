@@ -3,10 +3,12 @@ import { Card, Empty } from "@/components/ui";
 import { ProduceForm } from "@/components/ProductionForms";
 import RecipeEditor from "@/components/RecipeEditor";
 import { n, when } from "@/lib/format";
+import { myPerms } from "@/lib/perms-server";
 import type { View, ViewCtx } from "@/lib/view";
 
-export default async function ProductionView({ sb, role, P }: ViewCtx): Promise<View> {
-  const canWrite = role !== "VIEWER";
+export default async function ProductionView({ sb, org, role, P }: ViewCtx): Promise<View> {
+  const perms = await myPerms(sb, org.id, role);
+  const canProduce = perms.can("inventory", "create"), canRecipe = perms.can("inventory", "edit");
   const [prods, whs, boms, done] = await Promise.all([
     sb.from("products").select("id, sku, name, unit").eq("is_active", true).order("name"),
     sb.from("warehouses").select("id, name").eq("is_active", true),
@@ -21,10 +23,10 @@ export default async function ProductionView({ sb, role, P }: ViewCtx): Promise<
   const main = (
     <div className="grid gap-8">
       {boms.error && <p role="alert" className="text-bad">No se pudieron leer las recetas: {boms.error.message}</p>}
-      {canWrite && (
+      {(canProduce || canRecipe) && (
         <div className="grid gap-6 lg:grid-cols-2">
-          <Card title="Producir" sub="Registra la producción y descuenta los insumos de la receta."><ProduceForm boms={B} whs={(whs.data as any[]) ?? []} back={back} selected={P.produce} /></Card>
-          <Card title="Receta" sub="Insumos necesarios por cada unidad producida. Podés agregar todos los que necesites."><RecipeEditor key={P.edit || "nuevo"} prods={PR} recipes={recipes} back={back} initial={P.edit} /></Card>
+          {canProduce && <Card title="Producir" sub="Registra la producción y descuenta los insumos de la receta."><ProduceForm boms={B} whs={(whs.data as any[]) ?? []} back={back} selected={P.produce} /></Card>}
+          {canRecipe && <Card title="Receta" sub="Insumos necesarios por cada unidad producida. Podés agregar todos los que necesites."><RecipeEditor key={P.edit || "nuevo"} prods={PR} recipes={recipes} back={back} initial={P.edit} /></Card>}
         </div>
       )}
       <div>
@@ -39,10 +41,10 @@ export default async function ProductionView({ sb, role, P }: ViewCtx): Promise<
               <ul className="mt-3 grid gap-1 text-sm text-mute">
                 {(b.bom_items ?? []).map((i: any) => <li key={i.component_id}>{n(i.qty_per_unit)} {i.products.unit} de <Link href={`/inventory?v=products&id=${i.component_id}`}>{i.products.name}</Link></li>)}
               </ul>
-              {canWrite && (
+              {(canProduce || canRecipe) && (
                 <div className="mt-4 flex gap-2">
-                  <Link href={`/inventory?v=production&edit=${b.product_id}`} className="btn btn-gray btn-sm no-underline">Editar receta</Link>
-                  <Link href={`/inventory?v=production&produce=${b.product_id}`} className="btn btn-green btn-sm">Producir</Link>
+                  {canRecipe && <Link href={`/inventory?v=production&edit=${b.product_id}`} className="btn btn-gray btn-sm no-underline">Editar receta</Link>}
+                  {canProduce && <Link href={`/inventory?v=production&produce=${b.product_id}`} className="btn btn-green btn-sm">Producir</Link>}
                 </div>
               )}
             </div>

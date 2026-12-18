@@ -8,6 +8,7 @@ import { UNITS } from "@/lib/units";
 import { IVA_OPTIONS } from "@/lib/billing";
 import { n, day, posValue, posLabel, priceLabel } from "@/lib/format";
 import { mk } from "@/lib/url";
+import { myPerms } from "@/lib/perms-server";
 import type { View, ViewCtx } from "@/lib/view";
 
 const POS = "quantity, reserved, warehouse_id, product_id, lot_id, warehouses(name), products(name, unit), lots(lot_number, expiration_date)";
@@ -15,10 +16,11 @@ const ST: Record<string, [string, PillTone]> = { none: ["Sin stock", "red"], low
 const FILTERS: [string, string][] = [["all", "Todos"], ["ok", "Disponible"], ["low", "Stock bajo"], ["none", "Sin stock"]];
 const TEMPLATE = "data:text/csv;charset=utf-8," + encodeURIComponent("\uFEFFsku,lote,cantidad,vencimiento,nombre,unidad\r\nHAR,H-500,2000,2027-03-01,Harina 000,kg\r\n");
 
-export default async function ProductsView({ sb, role, P }: ViewCtx): Promise<View> {
+export default async function ProductsView({ sb, org, role, P }: ViewCtx): Promise<View> {
   const L = (patch: Record<string, string | null> = {}) => mk("/inventory", { ...P, v: "products" }, patch);
   const q = (P.q ?? "").trim().toLowerCase(), f = P.f ?? "all", sel = P.id ?? "", modal = P.modal ?? "";
-  const canWrite = role !== "VIEWER";
+  const perms = await myPerms(sb, org.id, role);
+  const canCreate = perms.can("inventory", "create"), canEdit = perms.can("inventory", "edit"), canDelete = perms.can("inventory", "delete");
   const [prods, whs, pos, boms] = await Promise.all([
     sb.from("products").select("id, sku, name, unit, gtin, min_stock, price, price_per, iva, avg_cost").eq("is_active", true).order("name"),
     sb.from("warehouses").select("id, name").eq("is_active", true).order("name"),
@@ -59,7 +61,7 @@ export default async function ProductsView({ sb, role, P }: ViewCtx): Promise<Vi
               <td className="n">{n(qty)} {p.unit}{res > 0 && <div className="text-xs text-mute">reservado {n(res)}</div>}</td>
               <td className="n">{p.price == null ? "—" : priceLabel(p.price, p.price_per, p.unit)}</td>
               <td><Pill tone={ST[st][1]}>{ST[st][0]}</Pill></td>
-              <td className="n">{canWrite && <Link href={L({ id: p.id, modal: null })}>Editar</Link>}</td>
+              <td className="n">{(canEdit || canDelete) && <Link href={L({ id: p.id, modal: null })}>Editar</Link>}</td>
             </tr>
           ))}
           {!rows.length && <Empty cols={7}>{PR.length ? "Ningún producto coincide con la búsqueda o el filtro." : "Todavía no tenés productos. Usá «Nuevo producto» o «Importar CSV» a la derecha para empezar."}</Empty>}
@@ -67,7 +69,7 @@ export default async function ProductsView({ sb, role, P }: ViewCtx): Promise<Vi
       </table></div>
       <p className="mt-3 text-sm text-mute">{rows.length} de {PR.length} productos</p>
 
-      {canWrite && modal === "product" && (
+      {canCreate && modal === "product" && (
         <Modal title="Nuevo producto" closeHref={back} wide>
           <form className="f" action={createProduct}>
             {hidden}
@@ -93,7 +95,7 @@ export default async function ProductsView({ sb, role, P }: ViewCtx): Promise<Vi
           </form>
         </Modal>
       )}
-      {canWrite && modal === "warehouse" && (
+      {canCreate && modal === "warehouse" && (
         <Modal title="Nuevo depósito" closeHref={back}>
           <form className="f" action={createWarehouse}>
             {hidden}
@@ -103,12 +105,12 @@ export default async function ProductsView({ sb, role, P }: ViewCtx): Promise<Vi
           </form>
         </Modal>
       )}
-      {canWrite && modal === "stock" && (
+      {canCreate && modal === "stock" && (
         <Modal title="Ingresar stock" closeHref={back} wide>
           <StockInForm products={PR} warehouses={W} selected={sel} back={back} closeHref={back} />
         </Modal>
       )}
-      {canWrite && modal === "move" && (
+      {canEdit && modal === "move" && (
         <Modal title="Transferir, ajustar o vender" closeHref={back} wide>
           <form className="f" action={moveStock}>
             {hidden}
@@ -123,7 +125,7 @@ export default async function ProductsView({ sb, role, P }: ViewCtx): Promise<Vi
           </form>
         </Modal>
       )}
-      {canWrite && modal === "import" && (
+      {canCreate && modal === "import" && (
         <Modal title="Importar stock (CSV)" closeHref={back} wide>
           <form className="f" action={importStock}>
             {hidden}
@@ -140,20 +142,20 @@ export default async function ProductsView({ sb, role, P }: ViewCtx): Promise<Vi
   );
 
   const stockOf = editing ? stock.get(editing.id) : undefined;
-  const aside = canWrite ? (
+  const aside = canCreate || canEdit || canDelete ? (
     <>
-      <Card title="Acciones" sub="Qué podés hacer con tu stock.">
+      {(canCreate || canEdit) && <Card title="Acciones" sub="Qué podés hacer con tu stock.">
         <div className="grid gap-2">
-          <ActionLink href={L({ modal: "product", id: null })} icon="plus">Nuevo producto</ActionLink>
-          <ActionLink href={L({ modal: "stock" })} icon="upload" tone="teal">Ingresar stock</ActionLink>
-          <ActionLink href={L({ modal: "move" })} icon="swap" tone="cyan">Transferir o ajustar</ActionLink>
-          <ActionLink href={L({ modal: "import", id: null })} icon="export" tone="gray">Importar CSV</ActionLink>
-          <ActionLink href={L({ modal: "warehouse" })} icon="partners" tone="gray">Nuevo depósito</ActionLink>
+          {canCreate && <ActionLink href={L({ modal: "product", id: null })} icon="plus">Nuevo producto</ActionLink>}
+          {canCreate && <ActionLink href={L({ modal: "stock" })} icon="upload" tone="teal">Ingresar stock</ActionLink>}
+          {canEdit && <ActionLink href={L({ modal: "move" })} icon="swap" tone="cyan">Transferir o ajustar</ActionLink>}
+          {canCreate && <ActionLink href={L({ modal: "import", id: null })} icon="export" tone="gray">Importar CSV</ActionLink>}
+          {canCreate && <ActionLink href={L({ modal: "warehouse" })} icon="partners" tone="gray">Nuevo depósito</ActionLink>}
         </div>
-      </Card>
-      {editing && (
+      </Card>}
+      {editing && (canEdit || canDelete) && (
         <Card title={`Editar: ${editing.name}`}>
-          <form className="f" action={updateProduct}>
+          {canEdit && <form className="f" action={updateProduct}>
             {hidden}
             <input type="hidden" name="id" value={editing.id} /><input type="hidden" name="unit_current" value={editing.unit} />
             <label>SKU<input name="sku" defaultValue={editing.sku} required /></label>
@@ -170,7 +172,7 @@ export default async function ProductsView({ sb, role, P }: ViewCtx): Promise<Vi
             <p className="text-xs text-mute">Se actualiza solo al recibir compras (promedio ponderado). Podés fijarlo a mano si todavía no compraste: se usa para el margen en Reportes.</p>
             <p className="text-xs text-mute">Cambiar la unidad no convierte las cantidades que ya tenés cargadas.</p>
             <button className="btn btn-green">Guardar cambios</button>
-          </form>
+          </form>}
           <div className="mt-5 grid gap-2 border-t border-line pt-4 text-sm">
             <Link href={`/inventory?v=production&edit=${editing.id}`}>{hasRecipe(editing.id) ? "Editar su receta" : "Crear su receta"} →</Link>
             <Link href={`/network?v=market&pub=${editing.id}`}>Publicar en la red →</Link>
@@ -183,10 +185,11 @@ export default async function ProductsView({ sb, role, P }: ViewCtx): Promise<Vi
               <div className="text-sm text-mute">{x.warehouses.name} · lote <Link href={`/inventory?v=trace&lot=${x.lot_id}`}>{x.lots.lot_number}</Link>{x.lots.expiration_date ? ` · vence ${day(x.lots.expiration_date)}` : ""}<br />Hay {n(x.quantity)} {editing.unit}{Number(x.reserved) > 0 ? ` (reservado ${n(x.reserved)})` : ""}</div>
               <label>Cantidad correcta<input name="qty" type="number" step="any" min="0" defaultValue={Number(x.quantity)} required /></label>
               <label>Motivo (queda en el historial)<input name="note" required placeholder="Conteo físico, rotura, error de carga…" /></label>
-              <div className="flex gap-2"><button className="btn btn-green btn-sm">Corregir cantidad</button><button className="btn btn-red btn-sm" formAction={deleteStock}>Eliminar stock</button></div>
+              <div className="flex gap-2">{canEdit && <button className="btn btn-green btn-sm">Corregir cantidad</button>}{canDelete && <button className="btn btn-red btn-sm" formAction={deleteStock}>Eliminar stock</button>}</div>
             </form>
           ))}
           {!stockOf && <p className="mt-2 text-sm text-mute">Sin stock. Usá «Ingresar stock» para cargar.</p>}
+          {canDelete && <>
           <h3 className="mt-5 border-t border-line pt-4">Eliminar producto</h3>
           <form className="f mt-2" action={deleteProduct}>
             {hidden}
@@ -195,6 +198,7 @@ export default async function ProductsView({ sb, role, P }: ViewCtx): Promise<Vi
             <button className="btn btn-red">Eliminar producto</button>
           </form>
           <p className="mt-2 text-xs text-mute">Solo se puede eliminar si no tiene stock, pedidos en curso ni recetas que lo usen. El historial se conserva.</p>
+          </>}
         </Card>
       )}
     </>

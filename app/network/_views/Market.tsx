@@ -4,14 +4,16 @@ import { Card, ActionLink, FilterMenu, SearchBar, Empty } from "@/components/ui"
 import { setOffer } from "@/app/actions";
 import { n, priceLabel } from "@/lib/format";
 import { mk } from "@/lib/url";
+import { myPerms } from "@/lib/perms-server";
 import type { View, ViewCtx } from "@/lib/view";
 
 const key = (o: any) => `${o.partner_id}|${o.product_id}`;
 
-export default async function MarketView({ sb, role, P }: ViewCtx): Promise<View> {
+export default async function MarketView({ sb, org, role, P }: ViewCtx): Promise<View> {
   const L = (patch: Record<string, string | null> = {}) => mk("/network", { ...P, v: "market" }, patch);
   const q = (P.q ?? "").trim().toLowerCase(), c = P.c ?? "", sel = P.offer ?? "";
-  const canWrite = role !== "VIEWER";
+  const perms = await myPerms(sb, org.id, role);
+  const canOrder = perms.can("network", "create"), canPublish = perms.can("network", "edit");
   const [offers, mine, prods, pos] = await Promise.all([
     sb.rpc("partner_offers"),
     sb.from("stock_offers").select("qty, product_id, products(name, unit, price, price_per)"),
@@ -41,7 +43,7 @@ export default async function MarketView({ sb, role, P }: ViewCtx): Promise<View
             <tr key={key(o)} aria-selected={sel === key(o)}>
               <td className="k">{o.partner}</td><td>{o.product}</td><td className="n">{n(o.qty)} {o.unit}</td>
               <td>{o.price == null ? <span className="text-mute">sin precio</span> : priceLabel(o.price, o.price_per, o.unit)}</td>
-              <td className="n">{canWrite && <Link href={L({ offer: key(o) })} className="btn btn-green btn-sm no-underline">Pedir</Link>}</td>
+              <td className="n">{canOrder && <Link href={L({ offer: key(o) })} className="btn btn-green btn-sm no-underline">Pedir</Link>}</td>
             </tr>
           ))}
           {!rows.length && <Empty cols={5}>{OFF.length ? "Nada coincide con la búsqueda o el filtro." : "Tus socios todavía no publicaron stock. Cuando lo hagan, vas a poder pedírselo desde acá."}</Empty>}
@@ -53,12 +55,12 @@ export default async function MarketView({ sb, role, P }: ViewCtx): Promise<View
 
   const aside = (
     <>
-      {canWrite && cur && (
+      {canOrder && cur && (
         <Card title={`Pedir a ${cur.partner}`} sub={`${cur.product} · hasta ${n(cur.qty)} ${cur.unit}`}>
           <PurchaseForm key={sel} offers={[cur]} back="/network?v=orders" initial={sel} closeHref={L({ offer: null })} />
         </Card>
       )}
-      {canWrite && (
+      {canPublish && (
         <Card title="Publicar mi stock" sub="Elegí cuánto de cada producto ven tus socios. 0 retira la publicación.">
           <form className="f" action={setOffer}>
             {hidden}
