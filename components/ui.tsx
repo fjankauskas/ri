@@ -1,6 +1,5 @@
 import Link from "next/link";
 import Icon, { type IconName } from "./Icons";
-import type { Params } from "@/lib/url";
 
 export function Card({ title, sub, children }: { title?: string; sub?: string; children: React.ReactNode }) {
   return (
@@ -46,16 +45,8 @@ export function FilterMenu({ label, value, options }: { label: string; value: st
   );
 }
 
-/** Buscador (formulario GET). `keep` son los parámetros que se conservan al buscar. */
-export function SearchBar({ action, keep, q, placeholder }: { action: string; keep: Params; q?: string; placeholder: string }) {
-  return (
-    <form action={action} method="get" className="flex min-w-0 flex-1 gap-2">
-      {Object.entries(keep).map(([k, v]) => (v ? <input key={k} type="hidden" name={k} value={v} /> : null))}
-      <input name="q" defaultValue={q} placeholder={placeholder} aria-label="Buscar" />
-      <button className="btn btn-green shrink-0">Buscar</button>
-    </form>
-  );
-}
+/** Buscador: ver components/SearchBar.tsx (filtra al instante mientras escribís). */
+export { default as SearchBar } from "./SearchBar";
 
 /** Pie de formulario de las ventanas modales: botón principal + Cancelar. */
 export function FormFooter({ submit, closeHref }: { submit: string; closeHref: string }) {

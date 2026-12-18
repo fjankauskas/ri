@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Alert from "@/components/Alert";
 import { Card } from "@/components/ui";
 import { buildEpcis } from "@/lib/gs1/epcis";
@@ -12,11 +13,11 @@ export default async function DataView({ sb, org, P }: ViewCtx): Promise<View> {
   const main = (
     <div className="grid gap-6">
       <Card title="Período" sub="Filtrá los movimientos que querés exportar (hora de Argentina).">
-        <form action="/gs1" method="get" className="flex flex-wrap items-end gap-3">
+        <Form action="/gs1" prefetch={false} className="flex flex-wrap items-end gap-3">
           <input type="hidden" name="v" value="data" />
           <label>Desde<input type="date" name="from" defaultValue={from} /></label><label>Hasta<input type="date" name="to" defaultValue={to} /></label>
           <button className="btn btn-green">Aplicar</button>
-        </form>
+        </Form>
       </Card>
       {error && <Alert tone="danger" title="No se pudieron leer los movimientos">{error}</Alert>}
       {r && (

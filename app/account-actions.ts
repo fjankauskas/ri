@@ -48,7 +48,7 @@ export async function signUp(f: FormData) {
     options: { data: { full_name: name, tax_id: taxId }, emailRedirectTo: confirmUrl(next) },
   });
   if (error) go(back, "e", /database error/i.test(error.message) ? "No se pudo crear la cuenta (¿CUIL/CUIT repetido?)" : authMsg(error.message));
-  if (data.session) { const { data: joined } = await sb.rpc("claim_member_invites"); if (Number(joined) > 0) redirect("/"); redirect(next); }
+  if (data.session) { const { data: joined } = await sb.rpc("claim_member_invites"); if (Number(joined) > 0) redirect("/inventory"); redirect(next); }
   go("/login", "ok", "Revisá tu email para confirmar la cuenta y después ingresá");
 }
 

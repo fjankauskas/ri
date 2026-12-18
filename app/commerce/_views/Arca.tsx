@@ -11,8 +11,9 @@ const ENVS = [["homologacion", "Homologación (pruebas)"], ["produccion", "Produ
 const when = (t: string) => new Date(t).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Argentina/Buenos_Aires" });
 
 export default async function ArcaView({ sb, org, role }: ViewCtx): Promise<View> {
-  const admin = (await myPerms(sb, org.id, role)).can("invoicing", "edit");
-  const [{ data: profile }, { data: accs }] = await Promise.all([sb.from("arca_profile").select("*").maybeSingle(), sb.from("arca_accounts").select("*")]);
+  const permsP = myPerms(sb, org.id, role);
+  const [[{ data: profile }, { data: accs }], perms] = await Promise.all([Promise.all([sb.from("arca_profile").select("*").maybeSingle(), sb.from("arca_accounts").select("*")]), permsP]);
+  const admin = perms.can("invoicing", "edit");
   const A = (accs as any[]) ?? [], acc = (env: string) => A.find((a) => a.environment === env);
   const active = profile?.active_env ?? "homologacion", cur = acc(active);
   const serverOk = hasServiceKey() && hasEncryptionKey();

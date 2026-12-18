@@ -29,7 +29,7 @@ export async function signIn(f: FormData) {
   const { error } = await sb.auth.signInWithPassword({ email: s(f, "email"), password: s(f, "password") });
   if (error) redirect("/login?e=" + encodeURIComponent("Email o contraseña incorrectos"));
   await sb.rpc("claim_member_invites");   // si te invitaron a una empresa, te une ahora
-  redirect("/");
+  redirect("/inventory");
 }
 // Crear cuenta, recuperar contraseña y «Mi cuenta»: ver app/account-actions.ts
 export async function signOut() { const sb = await supabaseServer(); await sb.auth.signOut(); redirect("/login"); }
@@ -38,7 +38,7 @@ export async function createOrg(f: FormData) {
   const { data: orgId, error } = await sb.rpc("create_organization", { p_name: s(f, "name"), p_tax_id: s(f, "tax_id") || null });
   if (error) redirect("/onboarding?e=" + encodeURIComponent(error.message.replace(/^[A-Z_]+: /, "")));
   if (s(f, "invite")) await sb.rpc("redeem_invitation", { p_token: s(f, "invite"), p_my_org: orgId });
-  redirect("/");
+  redirect("/inventory");
 }
 export async function createProduct(f: FormData) {
   const { sb, org } = await ctx();
@@ -158,6 +158,7 @@ export async function setOffer(f: FormData) {
 export async function createInvite(f: FormData) {
   const { sb, org } = await ctx(); let ok = "", err = "";
   try {
+    await mustCan("network", "create");
     const email = s(f, "email"), token = await inv.call(sb, "create_invitation", { p_org: org.id, p_email: email });
     const link = `${site()}/login?invite=${token}`;
     if (process.env.RESEND_API_KEY && process.env.RESEND_FROM) {

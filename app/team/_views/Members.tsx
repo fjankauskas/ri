@@ -8,8 +8,8 @@ import type { View, ViewCtx } from "@/lib/view";
 
 const TONE: Record<string, PillTone> = { owner: "green", admin: "blue", manager: "amber", worker: "gray", auditor: "gray" };
 export default async function MembersView({ sb, org, role }: ViewCtx): Promise<View> {
-  const perms = await myPerms(sb, org.id, role), hidden = <input type="hidden" name="back" value="/team?v=members" />;
-  const [{ data, error }, { data: inv }] = await Promise.all([sb.rpc("list_team", { p_org: org.id }), sb.from("member_invites").select("id, email, role_key, created_at").is("accepted_at", null).order("created_at", { ascending: false })]);
+  const permsP = myPerms(sb, org.id, role), hidden = <input type="hidden" name="back" value="/team?v=members" />;
+  const [[{ data, error }, { data: inv }], perms] = await Promise.all([Promise.all([sb.rpc("list_team", { p_org: org.id }), sb.from("member_invites").select("id, email, role_key, created_at").is("accepted_at", null).order("created_at", { ascending: false })]), permsP]);
   const T = (data as { user_id: string; email: string; role_key: string; is_you: boolean }[]) ?? [], I = (inv as any[]) ?? [];
   const canEdit = perms.can("users", "edit"), canDel = perms.can("users", "delete"), canInvite = perms.can("users", "create");
   const main = (

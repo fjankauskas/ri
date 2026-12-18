@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import ShareInvite from "./ShareInvite";
 import { addFromNetwork, inviteCompany } from "@/app/commerce-actions";
@@ -43,11 +44,11 @@ export default function AddPartner({ kind, base, find, mode, results, searchErro
   );
   return (
     <div className="grid gap-5">
-      <form action={base} method="get" className="f">
+      <Form action={base} prefetch={false} className="f">
         <input type="hidden" name="v" value={kind === "customer" ? "customers" : "suppliers"} /><input type="hidden" name="modal" value={kind} />
         <label>Buscá la empresa en la red por email, teléfono o CUIT<input name="find" defaultValue={find} autoFocus placeholder="empresa@correo.com · 261 555 1234 · 30-12345678-9" /></label>
         <div className="flex flex-wrap gap-3"><button className="btn btn-green">Buscar</button><Link href={hrefFor({ mode: "manual", find: null })} className="btn btn-gray no-underline">Cargar sin conectar</Link></div>
-      </form>
+      </Form>
       {searchError && <p role="alert" className="text-sm out">{searchError}</p>}
       {results && results.length > 0 && (
         <ul className="grid gap-3">

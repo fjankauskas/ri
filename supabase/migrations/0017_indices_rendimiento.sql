@@ -1,0 +1,70 @@
+-- 0017 · Rendimiento: índices que faltaban (v17)
+-- Solo AGREGA índices. No cambia tablas, datos, funciones ni permisos, y se puede correr más de una vez.
+-- Postgres no crea índices solos para las claves foráneas ni para organization_id. Sin ellos, cada pantalla
+-- (y cada regla de seguridad por empresa) recorre la tabla entera; con muchos datos eso se nota mucho.
+-- Generado revisando todas las columnas organization_id y las claves foráneas de 0001–0016 que no tenían índice.
+
+create index if not exists ri17_audit_logs_organization_id on public.audit_logs (organization_id);
+create index if not exists ri17_bill_of_materials_organization_id on public.bill_of_materials (organization_id);
+create index if not exists ri17_bill_of_materials_product_id on public.bill_of_materials (product_id);
+create index if not exists ri17_bom_items_component_id on public.bom_items (component_id);
+create index if not exists ri17_business_relationships_organization_b on public.business_relationships (organization_b);
+create index if not exists ri17_customers_linked_org_id on public.customers (linked_org_id);
+create index if not exists ri17_customers_organization_id on public.customers (organization_id);
+create index if not exists ri17_import_batch_rows_organization_id on public.import_batch_rows (organization_id);
+create index if not exists ri17_import_batch_rows_product_id on public.import_batch_rows (product_id);
+create index if not exists ri17_import_batches_profile_id on public.import_batches (profile_id);
+create index if not exists ri17_import_batches_transaction_id on public.import_batches (transaction_id);
+create index if not exists ri17_import_profiles_supplier_id on public.import_profiles (supplier_id);
+create index if not exists ri17_import_profiles_warehouse_id on public.import_profiles (warehouse_id);
+create index if not exists ri17_inventory_events_from_warehouse_id on public.inventory_events (from_warehouse_id);
+create index if not exists ri17_inventory_events_lot_id on public.inventory_events (lot_id);
+create index if not exists ri17_inventory_events_to_warehouse_id on public.inventory_events (to_warehouse_id);
+create index if not exists ri17_inventory_events_transaction_id on public.inventory_events (transaction_id);
+create index if not exists ri17_inventory_positions_lot_id on public.inventory_positions (lot_id);
+create index if not exists ri17_inventory_positions_product_id on public.inventory_positions (product_id);
+create index if not exists ri17_inventory_transactions_created_by on public.inventory_transactions (created_by);
+create index if not exists ri17_inventory_transactions_organization_id on public.inventory_transactions (organization_id);
+create index if not exists ri17_invitations_organization_id on public.invitations (organization_id);
+create index if not exists ri17_invoices_related_invoice_id on public.invoices (related_invoice_id);
+create index if not exists ri17_invoices_sale_id on public.invoices (sale_id);
+create index if not exists ri17_lots_origin_lot_id on public.lots (origin_lot_id);
+create index if not exists ri17_member_invites_organization_id on public.member_invites (organization_id);
+create index if not exists ri17_product_gs1_organization_id on public.product_gs1 (organization_id);
+create index if not exists ri17_purchase_order_items_organization_id on public.purchase_order_items (organization_id);
+create index if not exists ri17_purchase_order_items_po_id on public.purchase_order_items (po_id);
+create index if not exists ri17_purchase_order_items_product_id on public.purchase_order_items (product_id);
+create index if not exists ri17_purchase_orders_supplier_id on public.purchase_orders (supplier_id);
+create index if not exists ri17_purchase_prices_product_id on public.purchase_prices (product_id);
+create index if not exists ri17_purchase_prices_supplier_id on public.purchase_prices (supplier_id);
+create index if not exists ri17_purchase_receipt_items_organization_id on public.purchase_receipt_items (organization_id);
+create index if not exists ri17_purchase_receipt_items_po_item_id on public.purchase_receipt_items (po_item_id);
+create index if not exists ri17_purchase_receipt_items_product_id on public.purchase_receipt_items (product_id);
+create index if not exists ri17_purchase_receipt_items_receipt_id on public.purchase_receipt_items (receipt_id);
+create index if not exists ri17_purchase_receipts_organization_id on public.purchase_receipts (organization_id);
+create index if not exists ri17_purchase_receipts_supplier_id on public.purchase_receipts (supplier_id);
+create index if not exists ri17_purchase_receipts_warehouse_id on public.purchase_receipts (warehouse_id);
+create index if not exists ri17_purchase_requests_buyer_org on public.purchase_requests (buyer_org);
+create index if not exists ri17_purchase_requests_product_id on public.purchase_requests (product_id);
+create index if not exists ri17_purchase_requests_supplier_org on public.purchase_requests (supplier_org);
+create index if not exists ri17_sale_items_organization_id on public.sale_items (organization_id);
+create index if not exists ri17_sale_items_product_id on public.sale_items (product_id);
+create index if not exists ri17_sales_customer_id on public.sales (customer_id);
+create index if not exists ri17_sales_warehouse_id on public.sales (warehouse_id);
+create index if not exists ri17_sales_orders_buyer_org on public.sales_orders (buyer_org);
+create index if not exists ri17_sales_orders_lot_id on public.sales_orders (lot_id);
+create index if not exists ri17_sales_orders_product_id on public.sales_orders (product_id);
+create index if not exists ri17_sales_orders_seller_org on public.sales_orders (seller_org);
+create index if not exists ri17_sales_orders_warehouse_id on public.sales_orders (warehouse_id);
+create index if not exists ri17_shipments_from_org on public.shipments (from_org);
+create index if not exists ri17_shipments_from_warehouse on public.shipments (from_warehouse);
+create index if not exists ri17_shipments_lot_id on public.shipments (lot_id);
+create index if not exists ri17_shipments_product_id on public.shipments (product_id);
+create index if not exists ri17_shipments_sales_order_id on public.shipments (sales_order_id);
+create index if not exists ri17_shipments_to_org on public.shipments (to_org);
+create index if not exists ri17_shipments_to_warehouse on public.shipments (to_warehouse);
+create index if not exists ri17_stock_offers_product_id on public.stock_offers (product_id);
+create index if not exists ri17_supplier_invoices_supplier_id on public.supplier_invoices (supplier_id);
+create index if not exists ri17_suppliers_linked_org_id on public.suppliers (linked_org_id);
+create index if not exists ri17_suppliers_organization_id on public.suppliers (organization_id);
+create index if not exists ri17_warehouses_organization_id on public.warehouses (organization_id);

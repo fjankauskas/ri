@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import { Card, Pill, ActionLink, SearchBar, Empty } from "@/components/ui";
 import { addPrice } from "@/app/purchases-actions";
@@ -16,11 +17,11 @@ function latest(rows: PR[]) {
 }
 export default async function PricesView({ sb, org, role, P }: ViewCtx): Promise<View> {
   const L = (patch: Record<string, string | null> = {}) => mk("/commerce", { ...P, v: "prices" }, patch);
-  const q = (P.q ?? "").trim().toLowerCase(), sel = P.p ?? "", perms = await myPerms(sb, org.id, role);
-  const [{ data, error }, { data: sup }] = await Promise.all([
+  const q = (P.q ?? "").trim().toLowerCase(), sel = P.p ?? "", permsP = myPerms(sb, org.id, role);
+  const [[{ data, error }, { data: sup }], perms] = await Promise.all([Promise.all([
     sb.from("purchase_prices").select("supplier_id, product_id, unit_price, quoted_at, source, reference, suppliers(name), products(name, unit, sku)").order("quoted_at", { ascending: false }).order("created_at", { ascending: false }).limit(5000),
     sb.from("suppliers").select("id, name").eq("is_active", true).order("name"),
-  ]);
+  ]), permsP]);
   const ALL = (data as any[] as PR[]) ?? [], lat = latest(ALL), product = ALL.find((r) => r.product_id === sel)?.products;
   const byProduct = new Map<string, typeof lat>();
   for (const l of lat) byProduct.set(l.cur.product_id, [...(byProduct.get(l.cur.product_id) ?? []), l]);
@@ -63,7 +64,7 @@ export default async function PricesView({ sb, org, role, P }: ViewCtx): Promise
   );
   const aside = (
     <>
-      <Card title="Elegir producto"><form action="/commerce" method="get" className="f"><input type="hidden" name="v" value="prices" /><label>Producto<select name="p" defaultValue={sel}><option value="">— todos —</option>{prods.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.sku})</option>)}</select></label><button className="btn btn-green">Comparar</button></form></Card>
+      <Card title="Elegir producto"><Form action="/commerce" prefetch={false} className="f"><input type="hidden" name="v" value="prices" /><label>Producto<select name="p" defaultValue={sel}><option value="">— todos —</option>{prods.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.sku})</option>)}</select></label><button className="btn btn-green">Comparar</button></Form></Card>
       {perms.can("purchases", "create") && (
         <Card title="Cargar una cotización" sub="Para sumar al historial un precio que te pasó un proveedor.">
           <form action={addPrice} className="f"><input type="hidden" name="back" value={L()} />

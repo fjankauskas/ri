@@ -1,3 +1,4 @@
+import Link from "next/link";
 import Alert from "@/components/Alert";
 import { Card } from "@/components/ui";
 import { saveRolePerms, resetRolePerms } from "@/app/team-actions";
@@ -40,7 +41,7 @@ export default async function RolesView({ sb, org, role }: ViewCtx): Promise<Vie
         <li>Los cambios rigen de inmediato para todas las personas con ese rol.</li>
         <li>El rol <b>Auditor</b> es de solo lectura también en la base de datos: aunque se le marquen permisos de escritura, no puede modificar.</li>
       </ul></Card>
-      <Card title="Atajo"><a href="/team?v=members" className="btn btn-gray no-underline">Ver usuarios</a></Card>
+      <Card title="Atajo"><Link href="/team?v=members" className="btn btn-gray no-underline">Ver usuarios</Link></Card>
     </>
   );
   return { title: "Roles y permisos", intro: "Elegí, módulo por módulo, qué puede consultar, crear, editar, eliminar y autorizar cada rol.", main, aside };

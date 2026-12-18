@@ -16,12 +16,13 @@ const ivaLabel = (k: string) => IVA_OPTIONS.find((o) => o.key === k)?.label ?? k
 export default async function SalesView({ sb, org, role, P }: ViewCtx): Promise<View> {
   const L = (patch: Record<string, string | null> = {}) => mk("/commerce", { ...P, v: "sales" }, patch);
   const q = (P.q ?? "").trim().toLowerCase(), f = P.f ?? "all", sel = P.sale ?? "", modal = P.modal ?? "";
-  const canSell = (await myPerms(sb, org.id, role)).can("sales", "create");
-  const [sales, prof, accs] = await Promise.all([
+  const permsP = myPerms(sb, org.id, role);
+  const [[sales, prof, accs], perms] = await Promise.all([Promise.all([
     sb.from("sales").select("id, sale_date, created_at, invoice_state, invoice_error, payment_method, notes, customer_id, customers(name)").order("created_at", { ascending: false }).limit(200),
     sb.from("arca_profile").select("iva_condition, enabled, active_env").maybeSingle(),
     sb.from("arca_accounts").select("environment, cert_pem, punto_venta"),
-  ]);
+  ]), permsP]);
+  const canSell = perms.can("sales", "create");
   const S = (sales.data as any[]) ?? [], ids = S.map((x) => x.id);
   const [items, invs] = ids.length
     ? await Promise.all([sb.from("sale_items").select("sale_id, description, qty, unit_price, iva").in("sale_id", ids), sb.from("invoices").select("id, sale_id, kind, cbte_tipo, pto_vta, cbte_nro, imp_total, environment, related_invoice_id").in("sale_id", ids)])

@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import Alert from "@/components/Alert";
 import { ScanLink } from "@/components/ScanButton";
@@ -27,12 +28,12 @@ export default async function ReaderView({ sb, org, role, P }: ViewCtx): Promise
   const main = (
     <div className="grid gap-6">
       <Card title="Leer un código" sub="Escaneá con la cámara o pegá el contenido: GTIN, cadena GS1 con paréntesis, texto crudo de un lector o un Digital Link.">
-        <form action="/gs1" method="get" className="flex flex-wrap items-end gap-3">
+        <Form action="/gs1" prefetch={false} className="flex flex-wrap items-end gap-3">
           <input type="hidden" name="v" value="reader" />
           <label className="min-w-[16rem] flex-1">Código<input name="code" defaultValue={code} autoFocus placeholder="(01)07791234567893(17)271231(10)LOTE1" /></label>
           <button className="btn btn-green">Interpretar</button>
           <ScanLink href="/gs1?v=reader" label="📷 Escanear" className="btn btn-teal" />
-        </form>
+        </Form>
         <p className="mt-3 flex flex-wrap gap-2 text-xs text-mute">Ejemplos: {EXAMPLES.map(([l, c]) => <Link key={l} href={`/gs1?v=reader&code=${encodeURIComponent(c)}`} className="rounded-md border border-line px-2 py-1 no-underline">{l}</Link>)}</p>
       </Card>
       {r && r.errors.length > 0 && <Alert tone="danger" title="Se encontraron problemas">{r.errors.join(" · ")}</Alert>}

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ctx } from "@/lib/ctx";
 import PrintButton from "@/components/PrintButton";
 import { buildElementString } from "@/lib/gs1/ai";
@@ -55,7 +56,7 @@ export default async function PrintPage({ searchParams }: { searchParams: SP }) 
   return (
     <div className="min-h-screen bg-gray-200 px-4 py-6 print:bg-white print:p-0">
       <style>{`@page { size: ${page}; margin: 0 }`}</style>
-      <div className="mx-auto mb-4 flex max-w-[820px] items-center justify-between print:hidden"><a href="/gs1?v=labels" className="text-sm">← Volver</a><PrintButton /></div>
+      <div className="mx-auto mb-4 flex max-w-[820px] items-center justify-between print:hidden"><Link href="/gs1?v=labels" className="text-sm">← Volver</Link><PrintButton /></div>
       {error ? <p className="mx-auto max-w-[820px] rounded-lg bg-white p-6 text-red-700">{error}</p> : body}
       <p className="mx-auto mt-4 max-w-[820px] text-center text-xs text-gray-600 print:hidden">Imprimí al 100 % (sin «ajustar a la página») para respetar el tamaño real de los códigos.</p>
     </div>

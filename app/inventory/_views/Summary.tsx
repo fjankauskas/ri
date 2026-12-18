@@ -2,14 +2,17 @@ import Link from "next/link";
 import Alert from "@/components/Alert";
 import { Card, ActionLink, Empty } from "@/components/ui";
 import { n, when, TYPES } from "@/lib/format";
+import { getBadges } from "@/lib/badges";
+import { sharedRpc } from "@/lib/shared-rpc";
 import type { View, ViewCtx } from "@/lib/view";
 
-export default async function SummaryView({ sb, badges }: ViewCtx): Promise<View> {
-  const [pos, ev, drift, al] = await Promise.all([
+export default async function SummaryView({ sb }: ViewCtx): Promise<View> {
+  const [pos, ev, drift, al, badges] = await Promise.all([
     sb.from("inventory_positions").select("*", { count: "exact", head: true }).gt("quantity", 0),
     sb.from("inventory_events").select("id, event_type, quantity, occurred_at, lot_id, products(name, unit), lots(lot_number), from:warehouses!from_warehouse_id(name), to:warehouses!to_warehouse_id(name)").order("id", { ascending: false }).limit(15),
     sb.from("inventory_drift").select("*", { count: "exact", head: true }),
-    sb.rpc("my_alerts"),
+    sharedRpc(sb, "my_alerts"),
+    getBadges(sb),
   ]);
   const alerts = (al.data as any[]) ?? [], events = (ev.data as any[]) ?? [];
   const kpi: [string, React.ReactNode][] = [

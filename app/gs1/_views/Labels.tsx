@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import Alert from "@/components/Alert";
 import { Card, Pill } from "@/components/ui";
@@ -51,7 +52,7 @@ export default async function LabelsView({ sb, org, P }: ViewCtx): Promise<View>
     body = (
       <div className="grid gap-6">
         <Card title="Armar códigos de un producto" sub="Elegí el producto y, si querés, el lote: el vencimiento se toma del lote.">
-          <form action="/gs1" method="get" className="f">
+          <Form action="/gs1" prefetch={false} className="f">
             <input type="hidden" name="v" value="labels" />
             <div className="fgrid">
               <label>Producto (solo los que tienen GTIN)<select name="p" defaultValue={P.p ?? ""}><option value="">— elegir —</option>{PR.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.gtin})</option>)}</select></label>
@@ -59,7 +60,7 @@ export default async function LabelsView({ sb, org, P }: ViewCtx): Promise<View>
               <label>Número de serie (opcional)<input name="serial" defaultValue={serial} /></label>
             </div>
             <button className="btn btn-green justify-self-start">Generar códigos</button>
-          </form>
+          </Form>
           {!PR.length && <p className="mt-3 text-sm text-mute">Todavía no hay productos con GTIN. Asignalos en <Link href="/gs1?v=products">Productos GS1</Link>.</p>}
         </Card>
         {prod && check && !check.ok && <Alert tone="danger" title="Los datos no son válidos para GS1">{check.errors.join(" · ")}</Alert>}
@@ -83,12 +84,12 @@ export default async function LabelsView({ sb, org, P }: ViewCtx): Promise<View>
     body = (
       <div className="grid gap-6">
         <Card title="Generador libre" sub="Escribí los datos y elegí la simbología. Los códigos GS1 se validan antes de dibujarse.">
-          <form action="/gs1" method="get" className="f">
+          <Form action="/gs1" prefetch={false} className="f">
             <input type="hidden" name="v" value="labels" /><input type="hidden" name="m" value="manual" />
             <label>Simbología<select name="type" defaultValue={def.key}>{SYMBOLOGIES.map((s) => <option key={s.key} value={s.key}>{s.label} — {s.use}</option>)}</select></label>
             <label>{def.input === "key" ? "Número (con dígito de control)" : def.input === "gs1" ? "Datos GS1 con los AI entre paréntesis" : "Texto"}<input name="data" defaultValue={data} placeholder={def.input === "key" ? "4006381333931" : def.input === "gs1" ? "(01)09501101530003(17)271231(10)LOTE1" : "ABC-123"} /></label>
             <button className="btn btn-green justify-self-start">Generar</button>
-          </form>
+          </Form>
         </Card>
         {parsed && !parsed.ok && <Alert tone="danger" title="Los datos GS1 tienen errores">{parsed.errors.join(" · ")}</Alert>}
         {out}

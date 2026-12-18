@@ -60,5 +60,6 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next|favicon.ico).*)"],
+  // Los archivos estáticos (imágenes, íconos, fuentes) no necesitan revisar la sesión: se sirven directo, sin esperar a Supabase.
+  matcher: ["/((?!_next|favicon.ico|.*\\.(?:png|jpe?g|gif|webp|svg|ico|woff2?|ttf|css|js|map|txt)$).*)"],
 };

@@ -28,10 +28,10 @@ function SupplierFields({ s, partners }: { s?: any; partners: { id: string; name
 
 export default async function SuppliersView({ sb, org, role, P }: ViewCtx): Promise<View> {
   const L = (patch: Record<string, string | null> = {}) => mk("/commerce", { ...P, v: "suppliers" }, patch);
-  const q = (P.q ?? "").trim().toLowerCase(), sel = P.id ?? "", modal = P.modal ?? "", perms = await myPerms(sb, org.id, role);
-  const [{ data, error }, { data: pos }, conns] = await Promise.all([
+  const q = (P.q ?? "").trim().toLowerCase(), sel = P.id ?? "", modal = P.modal ?? "", permsP = myPerms(sb, org.id, role);
+  const [[{ data, error }, { data: pos }, conns], perms] = await Promise.all([Promise.all([
     sb.from("suppliers").select("*").eq("is_active", true).order("name"), sb.from("purchase_orders").select("supplier_id, status"), sb.rpc("my_connections"),
-  ]);
+  ]), permsP]);
   const S = (data as any[]) ?? [], partners = ((conns.data as any[]) ?? []).filter((c) => c.status === "ACTIVE").map((c) => ({ id: c.partner_id, name: c.partner }));
   const open = (id: string) => ((pos as any[]) ?? []).filter((p) => p.supplier_id === id && ["DRAFT", "APPROVED", "PARTIAL"].includes(p.status)).length;
   const find = (P.find ?? "").trim(); let found: Found[] | null = null, searchError = "";

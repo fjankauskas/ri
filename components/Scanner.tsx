@@ -1,4 +1,5 @@
 "use client";
+import Form from "next/form";
 import { useEffect, useRef, useState } from "react";
 export default function Scanner() {
   const v = useRef<HTMLVideoElement>(null);
@@ -30,7 +31,7 @@ export default function Scanner() {
     <>
       <p role="status" className="mb-3 text-sm text-mute">{msg}</p>
       <video ref={v} playsInline muted className="w-full rounded-lg bg-black" />
-      <form action="/inventory" className="f" style={{ marginTop: 12 }}><input type="hidden" name="v" value="trace" /><label>Código de lote<input name="lot" required /></label><button className="btn btn-green">Ver lote</button></form>
+      <Form action="/inventory" prefetch={false} className="f" style={{ marginTop: 12 }}><input type="hidden" name="v" value="trace" /><label>Código de lote<input name="lot" required /></label><button className="btn btn-green">Ver lote</button></Form>
     </>
   );
 }

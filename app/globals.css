@@ -118,6 +118,22 @@
   .ov video { @apply w-full rounded-lg bg-black; }
 }
 
+/* v17 · Esqueletos de carga, barra de progreso de navegación y botones «procesando». */
+.sk { border-radius: 0.5rem; background: linear-gradient(90deg, var(--card) 25%, color-mix(in oklab, var(--surface) 70%, var(--card)) 50%, var(--card) 75%); background-size: 200% 100%; animation: sk-shimmer 1.3s ease-in-out infinite; }
+@keyframes sk-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+.navbar { position: fixed; inset: 0 auto auto 0; z-index: 100; height: 3px; width: 0; background: var(--accent); box-shadow: 0 0 8px var(--accent); pointer-events: none; opacity: 0; transition: width 0.2s ease, opacity 0.3s ease; }
+.navbar[data-state="loading"] { opacity: 1; width: 85%; transition: width 8s cubic-bezier(0.1, 0.7, 0.2, 1), opacity 0.15s ease; }
+.navbar[data-state="done"] { opacity: 0; width: 100%; transition: width 0.15s ease, opacity 0.35s ease 0.15s; }
+
+button[aria-busy="true"], .btn[aria-busy="true"] { position: relative; cursor: progress; opacity: 0.75; }
+button[aria-busy="true"]::before { content: ""; display: inline-block; width: 0.9em; height: 0.9em; margin-right: 0.5em; vertical-align: -0.1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 9999px; animation: btn-spin 0.7s linear infinite; }
+@keyframes btn-spin { to { transform: rotate(360deg); } }
+
+/* Filas ocultas por la búsqueda instantánea */
+tr[data-filtered] { display: none; }
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
+  .sk, button[aria-busy="true"]::before { animation: none; }
 }
