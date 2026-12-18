@@ -1,4 +1,4 @@
-# Módulo de contadores (v18 y v19)
+# Módulo de contadores (v18, v19 y v20)
 
 La empresa vincula a uno o varios contadores **sin compartir contraseñas ni crear usuarios duplicados**. Cada contador entra con su propia cuenta al **Portal contable** y trabaja con todas sus empresas desde ahí. Cada empresa decide qué puede ver cada contador y puede revocar el acceso en cualquier momento. Todo lo que el contador consulta o hace queda registrado.
 
@@ -8,6 +8,8 @@ La empresa vincula a uno o varios contadores **sin compartir contraseñas ni cre
 2. **Archivos:** la migración crea el bucket privado `accounting` en Supabase Storage. Si no aparece en *Storage*, crealo a mano con ese nombre y **privado** (sin reglas: lo usa solo el servidor).
 3. **Variable de entorno** `SUPABASE_SERVICE_ROLE_KEY` en Vercel (la misma que usa ARCA). Sin ella se puede usar todo salvo subir y descargar documentos y mandar emails.
 4. **Emails de aviso (opcional):** crear una cuenta en [Resend](https://resend.com), verificar el dominio y cargar en Vercel `RESEND_API_KEY`, `NOTIFY_FROM` (p. ej. `Red de Inventario <avisos@tudominio.com>`) y `NEXT_PUBLIC_SITE_URL` (la dirección de la app, para el link del email). Sin estas variables no se manda ningún email y todo lo demás funciona igual.
+
+5. **Cobro de planes (v20):** correr `0020_planes_cobro.sql`, darte de alta como administrador de la plataforma y configurar Mercado Pago (ver «Planes y cobro»).
 
 ## Para la empresa: menú «Contador»
 
@@ -56,6 +58,28 @@ Dentro de la empresa, la matriz de **Equipo › Roles y permisos** tiene un mód
 
 ## Qué no incluye
 
-- **Cobro de planes y comisiones:** necesita elegir un medio de pago (Mercado Pago, Stripe, etc.) y definir precios; no se armó nada que cobre.
+- **Factura electrónica de las suscripciones:** Mercado Pago cobra, pero la factura de Red de Inventario a cada cliente no se emite sola.
 - **Descarga automática desde ARCA:** ARCA no ofrece un servicio web para bajar «Mis Comprobantes»; por eso se importa el archivo que se exporta desde la web.
 - **Prueba en Supabase real:** todo se probó en una base local igual a la de Supabase, con Storage simulado.
+
+## Planes y cobro (v20)
+
+Planes iniciales (precios y límites editables en Administración › Planes y precios):
+
+| Plan | Para | Precio inicial | Incluye |
+| --- | --- | --- | --- |
+| Gestión | Empresa | gratis | Todo el sistema de stock y facturación, 1 contador |
+| Gestión + módulo contable | Empresa | $15.000/mes | Contadores sin límite e importación de Mis Comprobantes de ARCA |
+| Profesional gratis | Contador | gratis | Aparece en el buscador, hasta 3 empresas |
+| Panel profesional | Contador | $12.000/mes | Hasta 40 empresas, destacado en el buscador |
+| Estudio inicial | Estudio | gratis | Hasta 2 integrantes y 5 empresas |
+| Panel de estudio | Estudio | $35.000/mes | Empresas sin límite, hasta 15 integrantes, destacado |
+
+- **Dónde se contrata:** la empresa en Contador › Plan (quien tiene el permiso de aprobar en «Contador»); el contador y el estudio en Portal contable › Mi plan (el estudio, su administrador).
+- **Pago:** suscripción mensual de Mercado Pago (débito automático). El plan se activa cuando Mercado Pago confirma (webhook o al volver del checkout). Si un cobro se rechaza, hay 3 días de gracia. Se cancela desde la misma pantalla.
+- **Límites:** no se aplican hasta que se activa *Administración › Ajustes › Aplicar los límites*. Al activarlos no se borra ni se corta nada existente: solo se frenan altas nuevas por encima del límite.
+- **Comisión del marketplace:** cuando una empresa acepta un presupuesto pedido desde el buscador, se registra un % (10 por defecto) del primer mes de honorarios en Administración › Comisiones, para facturarla al contador.
+- **Administración** (`/admin`, también desde Mi cuenta): métricas para validar el negocio (empresas con contador, contadores activos, revisiones, conversión de presupuestos, ingresos), planes y precios, suscripciones, plan asignado a mano (convenios o transferencias), comisiones y ajustes.
+- **Darte de alta como administrador:** en el SQL Editor de Supabase:
+  `insert into platform_admins(user_id) select id from auth.users where email = 'tu@email.com';`
+- **Mercado Pago:** cargar en Vercel `MP_ACCESS_TOKEN` (credencial de producción), `MP_WEBHOOK_SECRET` y `NEXT_PUBLIC_SITE_URL`; en Tus integraciones › Webhooks poner la URL `https://<tu-dominio>/api/billing/webhook` con los eventos de «Planes y suscripciones». Requiere `SUPABASE_SERVICE_ROLE_KEY`.

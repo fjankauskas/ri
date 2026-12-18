@@ -16,9 +16,10 @@ export default async function AccountPage({ searchParams }: { searchParams: SP }
   const sb = await supabaseServer();
   const { data: { user } } = await sb.auth.getUser();
   if (!user) redirect("/login");
-  const [{ data: profile }, { data: m }] = await Promise.all([
+  const [{ data: profile }, { data: m }, { data: isAdmin }] = await Promise.all([
     sb.from("user_profiles").select("full_name, tax_id, phone").eq("user_id", user.id).maybeSingle(),
     sb.from("memberships").select("organizations(display_name)").limit(1).maybeSingle(),
+    sb.rpc("am_platform_admin"), // sin la migración 0020 da error y queda en null
   ]);
   const org = (m as any)?.organizations?.display_name as string | undefined;
   const pendingEmail = (user as any).new_email as string | undefined;
@@ -62,8 +63,19 @@ export default async function AccountPage({ searchParams }: { searchParams: SP }
       <section className={card}>
         <h2 className="mb-1 text-xl">Portal contable</h2>
         <p className="mu mb-4 text-sm">Si sos contador, desde ahí trabajás con todas las empresas que te autoricen, con esta misma cuenta.</p>
-        <Link href="/contador" className="btn btn-gray no-underline">Ir al portal contable</Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/contador" className="btn btn-gray no-underline">Ir al portal contable</Link>
+          <Link href="/contador?v=plan" className="btn btn-gray no-underline">Mi plan de contador</Link>
+          {org && <Link href="/accounting?v=plan" className="btn btn-gray no-underline">Plan de la empresa</Link>}
+        </div>
       </section>
+      {isAdmin === true && (
+        <section className={card}>
+          <h2 className="mb-1 text-xl">Administración de la plataforma</h2>
+          <p className="mu mb-4 text-sm">Métricas, planes y precios, suscripciones, comisiones y ajustes de cobro.</p>
+          <Link href="/admin" className="btn btn-gray no-underline">Abrir administración</Link>
+        </section>
+      )}
     </div>
   );
 

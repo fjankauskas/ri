@@ -28,7 +28,10 @@ export default async function AccountantsView({ sb, org, role, P }: ViewCtx): Pr
     canApprove && P.buscar ? sb.rpc("search_accountants", { p_q: q || null }) : Promise.resolve({ data: null }),
   ]);
   const A = (data as any[]) ?? [], open = A.filter((a) => a.status === "ACTIVE" || a.status === "INVITED"), past = A.filter((a) => !open.includes(a));
-  const S = ((search as any).data as any[] | null) ?? null;
+  const raw = ((search as any).data as any[] | null) ?? null;
+  // Destacados (planes pagos de contador o estudio) primero; si falta la migración 0020, sin destacados.
+  const feat = raw?.length ? new Set((((await sb.rpc("accountant_featured", { p_users: raw.map((c) => c.user_id) })).data as any[]) ?? []).map((r) => r.user_id)) : new Set<string>();
+  const S = raw ? [...raw.filter((c) => feat.has(c.user_id)), ...raw.filter((c) => !feat.has(c.user_id))] : null;
   const today = new Date().toISOString().slice(0, 10);
 
   const main = (
@@ -83,7 +86,7 @@ export default async function AccountantsView({ sb, org, role, P }: ViewCtx): Pr
           <div className="grid gap-3 md:grid-cols-2">
             {S.map((c) => (
               <Card key={c.user_id}>
-                <div className="flex items-start justify-between gap-2"><div><h3 className="font-medium">{c.full_name}</h3><p className="text-sm text-mute">{[c.firm_name, [c.city, c.province].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}</p></div>{c.verified ? <Pill tone="green">Matrícula verificada</Pill> : <Pill tone="gray">Sin verificar</Pill>}</div>
+                <div className="flex items-start justify-between gap-2"><div><h3 className="font-medium">{c.full_name}{feat.has(c.user_id) && <span className="ml-2 align-middle"><Pill tone="blue">Destacado</Pill></span>}</h3><p className="text-sm text-mute">{[c.firm_name, [c.city, c.province].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}</p></div>{c.verified ? <Pill tone="green">Matrícula verificada</Pill> : <Pill tone="gray">Sin verificar</Pill>}</div>
                 <p className="mt-1 text-sm text-amber-500">{stars(c.rating_avg)}{c.rating_count ? <span className="text-mute"> ({c.rating_count} {c.rating_count === 1 ? "opinión" : "opiniones"})</span> : null}{c.clients ? <span className="text-mute"> · {c.clients} empresas en la plataforma</span> : null}</p>
                 {c.specialties && <p className="mt-2 text-sm"><span className="text-mute">Atiende:</span> {c.specialties}</p>}
                 {c.bio && <p className="mt-2 text-sm text-mute">{c.bio}</p>}
