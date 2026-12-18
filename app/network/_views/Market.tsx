@@ -12,14 +12,14 @@ const key = (o: any) => `${o.partner_id}|${o.product_id}`;
 export default async function MarketView({ sb, org, role, P }: ViewCtx): Promise<View> {
   const L = (patch: Record<string, string | null> = {}) => mk("/network", { ...P, v: "market" }, patch);
   const q = (P.q ?? "").trim().toLowerCase(), c = P.c ?? "", sel = P.offer ?? "";
-  const perms = await myPerms(sb, org.id, role);
-  const canOrder = perms.can("network", "create"), canPublish = perms.can("network", "edit");
-  const [offers, mine, prods, pos] = await Promise.all([
+  const permsP = myPerms(sb, org.id, role);
+  const [[offers, mine, prods, pos], perms] = await Promise.all([Promise.all([
     sb.rpc("partner_offers"),
     sb.from("stock_offers").select("qty, product_id, products(name, unit, price, price_per)"),
     sb.from("products").select("id, name, unit").eq("is_active", true).order("name"),
     sb.from("inventory_positions").select("product_id, quantity, reserved").gt("quantity", 0),
-  ]);
+  ]), permsP]);
+  const canOrder = perms.can("network", "create"), canPublish = perms.can("network", "edit");
   const OFF = (offers.data as any[]) ?? [], M = (mine.data as any[]) ?? [], PR = (prods.data as any[]) ?? [];
   const avail = new Map<string, number>();
   for (const x of (pos.data as any[]) ?? []) avail.set(x.product_id, (avail.get(x.product_id) ?? 0) + Number(x.quantity) - Number(x.reserved));

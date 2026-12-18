@@ -19,14 +19,14 @@ const TEMPLATE = "data:text/csv;charset=utf-8," + encodeURIComponent("\uFEFFsku,
 export default async function ProductsView({ sb, org, role, P }: ViewCtx): Promise<View> {
   const L = (patch: Record<string, string | null> = {}) => mk("/inventory", { ...P, v: "products" }, patch);
   const q = (P.q ?? "").trim().toLowerCase(), f = P.f ?? "all", sel = P.id ?? "", modal = P.modal ?? "";
-  const perms = await myPerms(sb, org.id, role);
-  const canCreate = perms.can("inventory", "create"), canEdit = perms.can("inventory", "edit"), canDelete = perms.can("inventory", "delete");
-  const [prods, whs, pos, boms] = await Promise.all([
+  const permsP = myPerms(sb, org.id, role);
+  const [[prods, whs, pos, boms], perms] = await Promise.all([Promise.all([
     sb.from("products").select("id, sku, name, unit, gtin, min_stock, price, price_per, iva, avg_cost").eq("is_active", true).order("name"),
     sb.from("warehouses").select("id, name").eq("is_active", true).order("name"),
     sb.from("inventory_positions").select(POS).gt("quantity", 0),
     sb.from("bill_of_materials").select("id, product_id").eq("is_active", true),
-  ]);
+  ]), permsP]);
+  const canCreate = perms.can("inventory", "create"), canEdit = perms.can("inventory", "edit"), canDelete = perms.can("inventory", "delete");
   const PR = (prods.data as any[]) ?? [], W = (whs.data as any[]) ?? [], X = (pos.data as any[]) ?? [], B = (boms.data as any[]) ?? [];
   const stock = new Map<string, { qty: number; res: number; rows: any[] }>();
   for (const x of X) {

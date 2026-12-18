@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 // Avisos tipo Flowbite: fondo teñido, ícono, título, mensaje, botón de acción opcional y cierre.
 const V = {
@@ -9,8 +9,10 @@ const V = {
   warning: { box: "border-orange-300 bg-orange-50 text-orange-800 dark:border-orange-800 dark:bg-orange-950 dark:text-orange-300", btn: "bg-orange-600 text-white hover:bg-orange-700" },
 };
 export type Tone = keyof typeof V;
-export default function Alert({ tone, title, children, href, action }: { tone: Tone; title: string; children?: React.ReactNode; href?: string; action?: string }) {
+export default function Alert({ tone, title, children, href, action, autoHideMs }: { tone: Tone; title: string; children?: React.ReactNode; href?: string; action?: string; autoHideMs?: number }) {
   const [open, setOpen] = useState(true);
+  // Los avisos de «Listo» se cierran solos después de unos segundos (los de error quedan hasta que los cierres).
+  useEffect(() => { if (!autoHideMs) return; const t = window.setTimeout(() => setOpen(false), autoHideMs); return () => window.clearTimeout(t); }, [autoHideMs]);
   if (!open) return null;
   return (
     <div role={tone === "danger" ? "alert" : "status"} className={`rounded-lg border p-4 ${V[tone].box}`}>

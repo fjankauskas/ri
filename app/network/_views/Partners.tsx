@@ -13,9 +13,9 @@ const FILTERS: [string, string][] = [["all", "Todas"], ["active", "Activas"], ["
 export default async function PartnersView({ sb, org, role, P }: ViewCtx): Promise<View> {
   const L = (patch: Record<string, string | null> = {}) => mk("/network", { ...P, v: "partners" }, patch);
   const q = (P.q ?? "").trim().toLowerCase(), f = P.f ?? "all", modal = P.modal ?? "";
-  const perms = await myPerms(sb, org.id, role);
+  const permsP = myPerms(sb, org.id, role);
+  const [[conns, card], perms] = await Promise.all([Promise.all([sb.rpc("my_connections"), sb.rpc("supplier_scorecard")]), permsP]);
   const canCreate = perms.can("network", "create"), canApprove = perms.can("network", "approve"), canEdit = perms.can("network", "edit");
-  const [conns, card] = await Promise.all([sb.rpc("my_connections"), sb.rpc("supplier_scorecard")]);
   const C = (conns.data as any[]) ?? [];
   const score = new Map<string, any>(((card.data as any[]) ?? []).map((c) => [c.partner, c]));
   const state = (c: any): [string, PillTone] => (c.status === "ACTIVE" ? ["Activa", "green"] : c.incoming ? ["Te invitó", "blue"] : ["Pendiente", "amber"]);

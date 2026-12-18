@@ -7,6 +7,7 @@ import { n, money, when, posValue, posLabel, POS_P, priceLabel } from "@/lib/for
 import { mk } from "@/lib/url";
 import { myPerms } from "@/lib/perms-server";
 import type { View, ViewCtx } from "@/lib/view";
+import { sharedRpc } from "@/lib/shared-rpc";
 
 type Row = { key: string; src: "req" | "ord"; id: string; dir: string; group: "buy" | "sell"; kind: string; partner: string; product: string; qty: number; unit: string; total: number | null; price: string | null; date: string; st: string; label: string; tone: PillTone; note?: string };
 const REQ: Record<string, [string, PillTone]> = { REQUESTED: ["Pendiente", "amber"], REJECTED: ["Rechazada", "red"], CANCELLED: ["Cancelada", "gray"] };
@@ -30,11 +31,11 @@ function steps(r: Row): Step[] {
 export default async function OrdersView({ sb, org, role, P }: ViewCtx): Promise<View> {
   const L = (patch: Record<string, string | null> = {}) => mk("/network", { ...P, v: "orders" }, patch);
   const q = (P.q ?? "").trim().toLowerCase(), t = P.t ?? "all", sel = P.o ?? "", modal = P.modal ?? "";
-  const perms = await myPerms(sb, org.id, role);
+  const permsP = myPerms(sb, org.id, role);
+  const [[pos, conns, ords, offers, reqs], perms] = await Promise.all([Promise.all([
+    sb.from("inventory_positions").select(POS_P).gt("quantity", 0), sharedRpc(sb, "my_connections"), sharedRpc(sb, "my_orders"), sb.rpc("partner_offers"), sharedRpc(sb, "my_purchase_requests"),
+  ]), permsP]);
   const canCreate = perms.can("network", "create"), canEdit = perms.can("network", "edit"), canDelete = perms.can("network", "delete"), canApprove = perms.can("network", "approve");
-  const [pos, conns, ords, offers, reqs] = await Promise.all([
-    sb.from("inventory_positions").select(POS_P).gt("quantity", 0), sb.rpc("my_connections"), sb.rpc("my_orders"), sb.rpc("partner_offers"), sb.rpc("my_purchase_requests"),
-  ]);
   const X = (pos.data as any[]) ?? [], A = ((conns.data as any[]) ?? []).filter((c) => c.status === "ACTIVE");
   const O = (ords.data as any[]) ?? [], R = (reqs.data as any[]) ?? [], OFF = (offers.data as any[]) ?? [];
   const all: Row[] = [

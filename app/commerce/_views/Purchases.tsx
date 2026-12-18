@@ -16,11 +16,11 @@ const totalOf = (items: any[]) => computeTotals(items.map((i) => ({ qty: Number(
 
 export default async function OrdersView({ sb, org, role, P }: ViewCtx): Promise<View> {
   const L = (patch: Record<string, string | null> = {}) => mk("/commerce", { ...P, v: "purchases" }, patch);
-  const q = (P.q ?? "").trim().toLowerCase(), f = P.f ?? "all", sel = P.po ?? "", modal = P.modal ?? "", perms = await myPerms(sb, org.id, role);
-  const [{ data: pos, error }, { data: its }] = await Promise.all([
+  const q = (P.q ?? "").trim().toLowerCase(), f = P.f ?? "all", sel = P.po ?? "", modal = P.modal ?? "", permsP = myPerms(sb, org.id, role);
+  const [[{ data: pos, error }, { data: its }], perms] = await Promise.all([Promise.all([
     sb.from("purchase_orders").select("id, number, status, order_date, expected_date, supplier_id, notes, suppliers(name)").order("number", { ascending: false }).limit(200),
     sb.from("purchase_order_items").select("po_id, qty_ordered, qty_received, unit_price, iva"),
-  ]);
+  ]), permsP]);
   const PO = (pos as any[]) ?? [], IT = (its as any[]) ?? [];
   const rows = PO.map((o) => { const items = IT.filter((i) => i.po_id === o.id), ord = items.reduce((a, i) => a + Number(i.qty_ordered), 0), rec = items.reduce((a, i) => a + Number(i.qty_received), 0); return { o, total: totalOf(items), pct: ord ? Math.round((rec / ord) * 100) : 0 }; })
     .filter((r) => (!q || r.o.suppliers?.name.toLowerCase().includes(q) || po(r.o.number).toLowerCase().includes(q)) && (f === "all" || (f === "open" ? ["DRAFT", "APPROVED", "PARTIAL"].includes(r.o.status) : r.o.status === f)));

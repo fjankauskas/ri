@@ -434,7 +434,7 @@ function RowView({ r, headers, editing, detail, edited, isIncluded, isExcluded, 
       </tr>
       {editing && (
         <tr><td colSpan={8} className="bg-surface">
-          <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); const v: Partial<Record<StdField, string>> = {}; for (const f of EDITABLE) if ((vals[f] ?? "") !== (r.values[f] ?? "")) v[f] = vals[f] ?? ""; onSave(v); }}>
+          <form className="grid gap-3" data-no-progress onSubmit={(e) => { e.preventDefault(); const v: Partial<Record<StdField, string>> = {}; for (const f of EDITABLE) if ((vals[f] ?? "") !== (r.values[f] ?? "")) v[f] = vals[f] ?? ""; onSave(v); }}>
             <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {EDITABLE.map((f) => <label key={f}>{FIELD_LABEL[f]}<input value={vals[f] ?? ""} onChange={(e) => setVals({ ...vals, [f]: e.target.value })} /></label>)}
             </div>

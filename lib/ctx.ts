@@ -1,11 +1,18 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "./supabase/server";
-export async function ctx() {
+// Usuario y empresa de la sesión. `cache` hace que, dentro de una misma carga de pantalla, se consulte una sola vez
+// aunque lo pidan la página, la vista y los permisos. El usuario y su membresía se piden en paralelo (un viaje menos a Supabase).
+export const ctx = cache(async () => {
   const sb = await supabaseServer();
-  const { data: { user } } = await sb.auth.getUser();
+  const [{ data: { user } }, { data: ms }] = await Promise.all([
+    sb.auth.getUser(),
+    sb.from("memberships").select("user_id, role, organizations(id, display_name)").limit(200),
+  ]);
   if (!user) redirect("/login");
-  const { data: m } = await sb.from("memberships").select("role, organizations(id, display_name)").limit(1).maybeSingle();
-  const org = (m as any)?.organizations as { id: string; display_name: string } | undefined;
+  // La regla de seguridad deja ver a los demás miembros de la empresa: se toma la membresía propia.
+  const m = ((ms as any[] | null) ?? []).find((x) => x.user_id === user.id);
+  const org = m?.organizations as { id: string; display_name: string } | undefined;
   if (!org) redirect("/onboarding");
-  return { sb, user, org, role: (m as any).role as string };
-}
+  return { sb, user, org, role: m.role as string };
+});

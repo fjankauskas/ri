@@ -7,15 +7,15 @@ import { myPerms } from "@/lib/perms-server";
 import type { View, ViewCtx } from "@/lib/view";
 
 export default async function ProductionView({ sb, org, role, P }: ViewCtx): Promise<View> {
-  const perms = await myPerms(sb, org.id, role);
-  const canProduce = perms.can("inventory", "create"), canRecipe = perms.can("inventory", "edit");
-  const [prods, whs, boms, done] = await Promise.all([
+  const permsP = myPerms(sb, org.id, role);
+  const [[prods, whs, boms, done], perms] = await Promise.all([Promise.all([
     sb.from("products").select("id, sku, name, unit").eq("is_active", true).order("name"),
     sb.from("warehouses").select("id, name").eq("is_active", true),
     // Los "!" desambiguan la relación: bom_items es una tabla puente entre recetas y productos
     sb.from("bill_of_materials").select("id, product_id, products!product_id(name, unit), bom_items(component_id, qty_per_unit, products!component_id(name, sku, unit))").eq("is_active", true),
     sb.from("inventory_events").select("id, quantity, occurred_at, lot_id, products(name, unit), lots(lot_number)").eq("event_type", "PRODUCTION_OUTPUT").order("id", { ascending: false }).limit(15),
-  ]);
+  ]), permsP]);
+  const canProduce = perms.can("inventory", "create"), canRecipe = perms.can("inventory", "edit");
   const PR = (prods.data as any[]) ?? [], B = (boms.data as any[]) ?? [], H = (done.data as any[]) ?? [];
   const recipes: Record<string, { component: string; qty: string }[]> = {};
   for (const b of B) recipes[b.product_id] = (b.bom_items ?? []).map((i: any) => ({ component: i.component_id, qty: String(i.qty_per_unit) }));

@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Alert from "@/components/Alert";
 import OffCard from "@/components/OffCard";
 import { Card, Pill, Empty, type PillTone } from "@/components/ui";
@@ -29,8 +30,8 @@ export default async function CatalogView({ sb, org, role, P }: ViewCtx): Promis
           <tbody>{OFF_SOURCES.map((s) => <tr key={s}><td className="k">{SOURCE_INFO[s].label}</td><td>{SOURCE_INFO[s].categoryLabel}</td><td className="n">{(ov.counts.bySource?.[s]?.total ?? 0).toLocaleString("es-AR")}</td><td className="n">{(ov.counts.bySource?.[s]?.argentina ?? 0).toLocaleString("es-AR")}</td><td>{ov.sources.includes(s) ? <Pill tone="green">Habilitado</Pill> : <Pill tone="gray">Deshabilitado</Pill>}</td></tr>)}</tbody></table></div>
       </Card>
       <Card title="Probar un código" sub="Prueba solo los catálogos abiertos (no consulta GS1 Argentina): busca en la base local y, si falta, consulta a cada proyecto (o solo al que elijas).">
-        <form action="/gs1" method="get" className="flex flex-wrap items-end gap-3"><input type="hidden" name="v" value="catalog" />
-          <label className="min-w-[14rem] flex-1">GTIN<input name="gtin" defaultValue={gtin} inputMode="numeric" placeholder="7798419930133" /></label><label>Fuente<select name="cat" defaultValue={cat}><option value="auto">Automática (todos)</option>{CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</select></label><button className="btn btn-green">Buscar</button></form>
+        <Form action="/gs1" prefetch={false} className="flex flex-wrap items-end gap-3"><input type="hidden" name="v" value="catalog" />
+          <label className="min-w-[14rem] flex-1">GTIN<input name="gtin" defaultValue={gtin} inputMode="numeric" placeholder="7798419930133" /></label><label>Fuente<select name="cat" defaultValue={cat}><option value="auto">Automática (todos)</option>{CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</select></label><button className="btn btn-green">Buscar</button></Form>
         {!configured && <p className="mt-3 text-sm out">Falta configurar OFF_CONTACT_EMAIL: sin un contacto no se consulta a Open Food Facts (solo funciona el catálogo local).</p>}
         {res && (res.status === "local" || res.status === "found") ? (
           <div className="mt-4 border-t border-line pt-4"><OffCard p={res.product} fromCatalog={res.status === "local"} />

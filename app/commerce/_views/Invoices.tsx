@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import Alert from "@/components/Alert";
 import Modal from "@/components/Modal";
@@ -19,12 +20,12 @@ type Row = { key: string; dir: "out" | "in"; date: string; at: string; label: st
 export default async function InvoicesView({ sb, org, role, P }: ViewCtx): Promise<View> {
   const dir = ["in", "out"].includes(P.dir ?? "") ? (P.dir as "in" | "out") : "all", f = STATE.some(([k]) => k === P.f) ? (P.f as string) : "all", q = (P.q ?? "").trim().toLowerCase(), sel = P.i ?? "", modal = P.modal ?? "";
   const L = (patch: Record<string, string | null> = {}) => mk("/commerce", { ...P, v: "invoices" }, patch);
-  const perms = await myPerms(sb, org.id, role);
-  const [outR, inR, linkR, itemR] = await Promise.all([
+  const permsP = myPerms(sb, org.id, role);
+  const [[outR, inR, linkR, itemR], perms] = await Promise.all([Promise.all([
     sb.from("invoices").select("id, sale_id, kind, related_invoice_id, environment, cbte_tipo, pto_vta, cbte_nro, cbte_fch, receptor_nombre, imp_total, cae, cae_vto, observaciones, created_at").order("created_at", { ascending: false }).limit(300),
     sb.from("supplier_invoices").select("id, supplier_id, doc_type, pto_vta, number, invoice_date, due_date, total_net, total_iva, total, cae, status, paid_at, notes, created_at, suppliers(name)").order("invoice_date", { ascending: false }).limit(300),
     sb.from("supplier_invoice_receipts").select("invoice_id, receipt_id"), sb.from("purchase_receipt_items").select("receipt_id, qty, unit_price"),
-  ]);
+  ]), permsP]);
   const O = (outR.data as any[]) ?? [], I = (inR.data as any[]) ?? [], LK = (linkR.data as any[]) ?? [], RI = (itemR.data as any[]) ?? [];
   const credited = new Set(O.filter((i) => i.kind === "CREDIT_NOTE").map((i) => i.related_invoice_id));
   const expected = (id: string) => { const rs = new Set(LK.filter((l) => l.invoice_id === id).map((l) => l.receipt_id)); return Math.round(RI.filter((x) => rs.has(x.receipt_id)).reduce((a, x) => a + Number(x.qty) * Number(x.unit_price), 0) * 100) / 100; };
@@ -84,8 +85,8 @@ export default async function InvoicesView({ sb, org, role, P }: ViewCtx): Promi
       <p className="mt-3 text-sm text-mute">{rows.length} de {all.length} comprobantes. Las de «Prueba» se emitieron en homologación y no tienen validez fiscal.</p>
       {modal === "invoice" && perms.can("purchases", "create") && (
         <Modal title="Registrar factura recibida" closeHref={back} wide>
-          <form action="/commerce" method="get" className="mb-5 flex flex-wrap items-end gap-3"><input type="hidden" name="v" value="invoices" /><input type="hidden" name="modal" value="invoice" />
-            <label className="min-w-[14rem] flex-1">Proveedor<select name="supplier" defaultValue={P.supplier ?? ""}><option value="">— elegir —</option>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label><button className="btn btn-gray">Ver sus recepciones</button></form>
+          <Form action="/commerce" prefetch={false} className="mb-5 flex flex-wrap items-end gap-3"><input type="hidden" name="v" value="invoices" /><input type="hidden" name="modal" value="invoice" />
+            <label className="min-w-[14rem] flex-1">Proveedor<select name="supplier" defaultValue={P.supplier ?? ""}><option value="">— elegir —</option>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label><button className="btn btn-gray">Ver sus recepciones</button></Form>
           {P.supplier ? <SupplierInvoiceForm key={P.supplier} supplier={P.supplier} receipts={pending} back={back} closeHref={back} /> : <p className="text-sm text-mute">Elegí el proveedor para ver las recepciones que todavía no tienen factura.</p>}
         </Modal>
       )}

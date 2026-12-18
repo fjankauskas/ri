@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import { ScanLink } from "@/components/ScanButton";
 import { Card, Pill, Empty } from "@/components/ui";
@@ -8,6 +9,7 @@ import { glnDigitalLink } from "@/lib/gs1/epc";
 import { n, when } from "@/lib/format";
 import { mk } from "@/lib/url";
 import type { View, ViewCtx } from "@/lib/view";
+import { sharedRpc } from "@/lib/shared-rpc";
 
 export default async function LocationsView({ sb, org, role, P }: ViewCtx): Promise<View> {
   const L = (patch: Record<string, string | null> = {}) => mk("/gs1", { ...P, v: "locations" }, patch);
@@ -15,7 +17,7 @@ export default async function LocationsView({ sb, org, role, P }: ViewCtx): Prom
   const [settings, { data: whs }, ship, { data: own }] = await Promise.all([
     getSettings(sb, org.id),
     sb.from("warehouses").select("id, name, gln").eq("organization_id", org.id).eq("is_active", true).order("name"),
-    sb.rpc("my_shipments"), sb.from("shipments").select("id, sscc, created_at").eq("from_org", org.id),
+    sharedRpc(sb, "my_shipments"), sb.from("shipments").select("id, sscc, created_at").eq("from_org", org.id),
   ]);
   const W = (whs as any[]) ?? [], cp = settings.company_prefix?.length ?? null, S = new Map(((own as any[]) ?? []).map((x) => [x.id, x.sscc as string | null]));
   const out = ((ship.data as any[]) ?? []).filter((s) => s.direction === "OUT");
@@ -81,11 +83,11 @@ export default async function LocationsView({ sb, org, role, P }: ViewCtx): Prom
         </Card>
       )}
       <Card title="Buscar por SSCC" sub="Escaneá la etiqueta de un bulto o escribí el número.">
-        <form action="/gs1" method="get" className="f">
+        <Form action="/gs1" prefetch={false} className="f">
           <input type="hidden" name="v" value="locations" />
           <label>SSCC (18 dígitos)<input name="sscc" defaultValue={ssccQ} inputMode="numeric" /></label>
           <div className="flex gap-2"><button className="btn btn-green">Buscar</button><ScanLink href="/gs1?v=reader" label="📷 Escanear" className="btn btn-teal" /></div>
-        </form>
+        </Form>
         {ssccQ && (found ? <p className="mt-3 text-sm">Encontrado: <Link href={`/network?v=shipments&ship=${found.id}`}>abrir el envío →</Link></p> : <p className="mt-3 text-sm text-mute">No hay ningún envío con ese SSCC visible para tu empresa.</p>)}
       </Card>
     </>

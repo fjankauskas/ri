@@ -6,18 +6,20 @@ import { n, when, posValue, posLabel, POS_P } from "@/lib/format";
 import { mk } from "@/lib/url";
 import { myPerms } from "@/lib/perms-server";
 import type { View, ViewCtx } from "@/lib/view";
+import { sharedRpc } from "@/lib/shared-rpc";
 
 const FILTERS: [string, string][] = [["all", "Todos"], ["in", "Entradas"], ["out", "Salidas"], ["transit", "En tránsito"]];
 
 export default async function ShipmentsView({ sb, org, role, P }: ViewCtx): Promise<View> {
   const L = (patch: Record<string, string | null> = {}) => mk("/network", { ...P, v: "shipments" }, patch);
   const q = (P.q ?? "").trim().toLowerCase(), d = P.d ?? "all", sel = P.ship ?? "", modal = P.modal ?? "";
-  const canEdit = (await myPerms(sb, org.id, role)).can("network", "edit");
-  const [ships, conns, pos, whs] = await Promise.all([
-    sb.rpc("my_shipments"), sb.rpc("my_connections"),
+  const permsP = myPerms(sb, org.id, role);
+  const [[ships, conns, pos, whs], perms] = await Promise.all([Promise.all([
+    sharedRpc(sb, "my_shipments"), sharedRpc(sb, "my_connections"),
     sb.from("inventory_positions").select(POS_P).gt("quantity", 0),
     sb.from("warehouses").select("id, name").eq("is_active", true).order("name"),
-  ]);
+  ]), permsP]);
+  const canEdit = perms.can("network", "edit");
   const S = (ships.data as any[]) ?? [], A = ((conns.data as any[]) ?? []).filter((c) => c.status === "ACTIVE");
   const X = (pos.data as any[]) ?? [], W = (whs.data as any[]) ?? [];
   const rows = S.filter((s) => (!q || s.partner.toLowerCase().includes(q) || s.product.toLowerCase().includes(q) || s.lot.toLowerCase().includes(q))

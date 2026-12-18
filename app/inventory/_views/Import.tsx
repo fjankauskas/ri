@@ -1,5 +1,5 @@
 import Link from "next/link";
-import StockImporter from "@/components/importer/StockImporter";
+import StockImporter from "@/components/importer/StockImporterLazy"; // se descarga solo al abrir esta pestaña
 import { Card, Pill, Empty } from "@/components/ui";
 import { myPerms } from "@/lib/perms-server";
 import { loadImportContext } from "@/lib/importer/context";
