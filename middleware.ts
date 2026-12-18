@@ -16,6 +16,7 @@ export async function middleware(req: NextRequest) {
   if (
     path.startsWith("/id/") ||
     path === "/api/gs1/resolve" ||
+    path.startsWith("/api/ecosystem/") || // API para otras apps: cada pedido trae su propia clave
     path.startsWith("/auth/")
   ) {
     return NextResponse.next();

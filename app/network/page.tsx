@@ -7,8 +7,9 @@ import Orders from "./_views/Orders";
 import Partners from "./_views/Partners";
 import Market from "./_views/Market";
 import Shipments from "./_views/Shipments";
+import Apps from "./_views/Apps";
 
-const VIEWS: Record<string, (c: ViewCtx) => Promise<View>> = { orders: Orders, partners: Partners, market: Market, shipments: Shipments };
+const VIEWS: Record<string, (c: ViewCtx) => Promise<View>> = { orders: Orders, partners: Partners, market: Market, shipments: Shipments, apps: Apps };
 // Red: Pedidos, Empresas conectadas, Stock de la red (con publicación propia) y Envíos.
 export default async function Network({ searchParams }: { searchParams: SP }) {
   const P = await searchParams;
@@ -21,6 +22,7 @@ export default async function Network({ searchParams }: { searchParams: SP }) {
     { key: "partners", label: "Empresas conectadas", icon: "partners" },
     { key: "market", label: "Stock de la red", icon: "market" },
     { key: "shipments", label: "Envíos", icon: "truck", badge: badges.incoming },
+    { key: "apps", label: "Otras apps", icon: "swap" },
   ];
   return <Workspace base="/network" items={items} active={v} org={c.org.display_name} params={P} badges={badges} view={view} />;
 }
