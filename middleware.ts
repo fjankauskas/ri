@@ -16,6 +16,7 @@ export async function middleware(req: NextRequest) {
   if (
     path.startsWith("/id/") ||
     path === "/api/gs1/resolve" ||
+    path === "/api/billing/webhook" || // avisos de Mercado Pago (sin sesión; se validan con firma y releyendo la API)
     path.startsWith("/auth/")
   ) {
     return NextResponse.next();

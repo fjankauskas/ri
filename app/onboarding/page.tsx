@@ -13,6 +13,7 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
         <label>CUIT (sin guiones)<input name="tax_id" inputMode="numeric" /></label>
         <button className="p">Crear empresa</button>
       </form></div>
+      <p className="mt-6 text-sm mu">¿Sos contador y no tenés empresa propia? <a href="/contador?v=profile">Entrá al portal contable</a>: las empresas te invitan con tu email.</p>
     </main>
   );
 }
